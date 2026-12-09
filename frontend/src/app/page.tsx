@@ -53,7 +53,7 @@ const steps = [
 ]
 
 const mockRows = [
-  { icon: Syringe, label: 'Vacinas', status: 'Protegido', chip: 'chip-success', StatusIcon: CheckCircle2 },
+  { icon: Syringe, label: 'Vacinas', status: 'Em dia', chip: 'chip-success', StatusIcon: CheckCircle2 },
   { icon: Pill, label: 'Vermífugo', status: 'Vence em 12 dias', chip: 'chip-warning', StatusIcon: Clock },
   { icon: Bug, label: 'Antipulgas', status: 'Sem registro', chip: 'chip-neutral', StatusIcon: CircleDashed },
 ]
@@ -183,7 +183,7 @@ export default function LandingPage() {
                 </div>
                 <span className="ml-auto chip chip-success">
                   <CheckCircle2 className="w-3.5 h-3.5" aria-hidden />
-                  Protegido
+                  Em dia
                 </span>
               </div>
               <ul className="space-y-2.5">

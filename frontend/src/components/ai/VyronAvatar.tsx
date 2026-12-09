@@ -1,7 +1,7 @@
 'use client'
 
 /**
- * Vyron — a mascote veterinária do PetLife (lição do ADA 2026: personagem
+ * Vyron — a mascote e assistente de saúde do PetLife (não é veterinária) (lição do ADA 2026: personagem
  * com personalidade cria apego). Cachorrinho SVG com estetoscópio, olhos que
  * piscam e estados: idle (flutua), thinking (orelhas mexem + olhos pra cima),
  * celebrating (pula), attention (orelhas erguidas, olhos maiores — "olha

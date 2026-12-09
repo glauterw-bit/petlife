@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { m } from 'framer-motion'
 import {
-  Printer, AlertCircle, Info, Syringe, ShieldCheck, ShieldAlert, Dog, Cat, PawPrint, History, ChevronDown,
+  Printer, AlertCircle, Info, Syringe, ShieldCheck, ShieldAlert, BadgeCheck, Plane, Bug, Dog, Cat, PawPrint, History, ChevronDown,
 } from 'lucide-react'
 import { formatAge, getSpeciesLabel, localeTag, cn } from '@/lib/utils'
 import { normalizeVaccineName, daysUntil, SOON_DAYS } from '@/lib/care'
@@ -29,6 +29,12 @@ interface CardVaccine {
   notes?: string | null
 }
 
+interface CardProtection {
+  kind: 'vermifugo' | 'antipulgas'
+  applied_at: string
+  next_due: string
+}
+
 interface CardData {
   pet: {
     id: number
@@ -46,14 +52,26 @@ interface CardData {
   }
   owner: { name: string }
   vaccines: CardVaccine[]
+  /** Última aplicação de vermífugo e antipulgas (datas 'YYYY-MM-DD', sem produto). */
+  protections?: CardProtection[]
   generated_at: string
 }
 
 type VState = 'ok' | 'soon' | 'overdue'
 
+/** Sem próxima data registrada, conta 1 ano a partir da aplicação (sem data nenhuma, não dá para afirmar "em dia"). */
+function dueOf(v: CardVaccine): string | null {
+  if (v.next_due) return v.next_due
+  if (!v.date_given) return null
+  const [y, m, d] = v.date_given.slice(0, 10).split('-').map(Number)
+  const due = new Date(y + 1, m - 1, d)
+  return `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, '0')}-${String(due.getDate()).padStart(2, '0')}`
+}
+
 function stateOf(v: CardVaccine): VState {
-  if (!v.next_due) return 'ok'
-  const d = daysUntil(v.next_due)
+  const due = dueOf(v)
+  if (!due) return 'overdue'
+  const d = daysUntil(due)
   if (d < 0) return 'overdue'
   if (d <= SOON_DAYS) return 'soon'
   return 'ok'
@@ -77,6 +95,23 @@ function fmtDate(iso: string | null | undefined): string {
 function isRabies(name: string) {
   const n = normalizeVaccineName(name)
   return n.includes('antirrab') || n.includes('antirab') || n.includes('raiva') || n.includes('rabies') || n.includes('rabia')
+}
+
+/** Vacina polivalente (V8, V10, múltipla…; V3/V4/V5 e tríplice felina para gatos). */
+function isPolyvalent(name: string) {
+  const n = normalizeVaccineName(name)
+  return /\bv\s?(3|4|5|6|8|10)\b/.test(n)
+    || /polivalente|multipla|triplice|quadrupla|quintupla|sextupla|octupla|decupla|dhpp|fvrcp/.test(n)
+}
+
+/** Regra comum de viagem: antirrábica aplicada há mais de 30 dias e há menos de 1 ano. */
+type TravelState = 'ok' | 'tooRecent' | 'expired' | 'none'
+function travelState(given: string | null): TravelState {
+  if (!given) return 'none'
+  const age = -daysUntil(given)
+  if (age < 30) return 'tooRecent'
+  if (age >= 365) return 'expired'
+  return 'ok'
 }
 
 export default function PublicCarteirinhaPage() {
@@ -143,14 +178,21 @@ export default function PublicCarteirinhaPage() {
 
   if (errorKey || !data) {
     return (
-      <main className="min-h-dvh bg-surface-50 dark:bg-surface-950 flex items-center justify-center px-4">
-        <div className="max-w-md text-center bg-white dark:bg-surface-900 rounded-3xl border border-surface-200/70 dark:border-surface-800 p-10">
+      <main className="min-h-dvh bg-surface-50 dark:bg-surface-950 flex flex-col items-center justify-center gap-4 px-4 py-8">
+        <div className="max-w-md w-full text-center bg-white dark:bg-surface-900 rounded-3xl border border-surface-200/70 dark:border-surface-800 p-10">
           <span className="w-14 h-14 mx-auto rounded-full bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300 flex items-center justify-center mb-4">
             <AlertCircle className="w-7 h-7" aria-hidden />
           </span>
           <h1 className="text-lg font-bold text-surface-900 dark:text-white mb-1">{t('pub.card.errorTitle')}</h1>
           <p className="text-sm text-surface-600 dark:text-surface-400">{t(errorKey ?? 'pub.card.loadError')}</p>
         </div>
+        <DownloadCta
+          campanha={origin.d ? `carteirinha_${origin.d}` : 'carteirinha'}
+          refCode={origin.ref}
+          className="max-w-md w-full"
+          headline={t('pub.card.topCta')}
+          sub={t('pub.card.ctaSub')}
+        />
       </main>
     )
   }
@@ -162,6 +204,21 @@ export default function PublicCarteirinhaPage() {
   const okCount = current.length - overdue - soon
   const rabies = current.find(v => isRabies(v.name)) ?? null
   const rabiesState = rabies ? stateOf(rabies) : null
+
+  // Selo de hotel e creche: o essencial em dia (antirrábica, polivalente) e
+  // vermífugo/antipulgas sem vencer. "Em dia" inclui "vence logo".
+  const poly = current.find(v => isPolyvalent(v.name)) ?? null
+  const protOf = (k: CardProtection['kind']) => data.protections?.find(p => p.kind === k) ?? null
+  const upToDate = (due: string | null | undefined) => !!due && daysUntil(due) >= 0
+  const checks: { key: string; ok: boolean }[] = [
+    { key: 'rabies', ok: !!rabies && rabiesState !== 'overdue' },
+    { key: 'poly', ok: !!poly && stateOf(poly) !== 'overdue' },
+    { key: 'vermifugo', ok: upToDate(protOf('vermifugo')?.next_due) },
+    { key: 'antipulgas', ok: upToDate(protOf('antipulgas')?.next_due) },
+  ]
+  const missing = checks.filter(c => !c.ok).map(c => t(`pub.card.item.${c.key}`))
+  const hotelReady = missing.length === 0
+  const travel = travelState(rabies?.date_given ?? null)
 
   const details: { label: string; value: string }[] = [
     { label: t('pub.card.species'), value: getSpeciesLabel(pet.species) },
@@ -177,6 +234,15 @@ export default function PublicCarteirinhaPage() {
   return (
     <main className="min-h-dvh bg-surface-50 dark:bg-surface-950 py-6 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] print:bg-white print:py-0">
       <div className="max-w-xl mx-auto">
+        {/* Baixar o app no topo: quem recebe o link decide nos primeiros segundos */}
+        <DownloadCta
+          compact
+          campanha={origin.d ? `carteirinha_${origin.d}` : 'carteirinha'}
+          refCode={origin.ref}
+          className="mb-4"
+          headline={t('pub.card.topCta')}
+        />
+
         {/* Aviso honesto: quem lançou as vacinas foi o tutor */}
         <div className="flex items-start gap-3 rounded-2xl px-4 py-3 mb-4 bg-white dark:bg-surface-900 border border-surface-200/70 dark:border-surface-800 print:border-surface-300">
           <Info className="w-5 h-5 text-sky-700 dark:text-sky-300 shrink-0 mt-0.5" aria-hidden />
@@ -273,6 +339,34 @@ export default function PublicCarteirinhaPage() {
           </div>
         </m.section>
 
+        {/* Selo de hotel e creche + regra de viagem (sempre com "confirme") */}
+        <section
+          aria-label={t('pub.card.readyTitle')}
+          className={cn(
+            'mt-4 rounded-2xl border p-4 flex items-start gap-3',
+            hotelReady
+              ? 'bg-primary-50 dark:bg-primary-500/10 border-primary-200 dark:border-primary-500/30'
+              : 'bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/30',
+          )}
+        >
+          {hotelReady
+            ? <BadgeCheck className="w-6 h-6 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden />
+            : <ShieldAlert className="w-6 h-6 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden />}
+          <div className="min-w-0">
+            <h2 className="text-sm font-bold text-surface-900 dark:text-white">
+              {hotelReady ? t('pub.card.readyTitle') : t('pub.card.notReadyTitle')}
+            </h2>
+            <p className="text-xs text-surface-700 dark:text-surface-300 mt-0.5">
+              {hotelReady ? t('pub.card.readyHint') : t('pub.card.notReadyHint', { items: missing.join(', ') })}
+            </p>
+            <p className="mt-3 flex items-center gap-1.5 text-sm font-semibold text-surface-900 dark:text-white">
+              <Plane className="w-4 h-4 shrink-0" aria-hidden />{t('pub.card.travelTitle')}
+            </p>
+            <p className="text-xs text-surface-700 dark:text-surface-300 mt-0.5">{t(`pub.card.travel${travel === 'tooRecent' ? 'TooRecent' : travel === 'ok' ? 'Ok' : travel === 'expired' ? 'Expired' : 'None'}`)}</p>
+            <p className="text-xs text-surface-600 dark:text-surface-400 mt-1">{t('pub.card.travelNote')}</p>
+          </div>
+        </section>
+
         {/* Dados do pet */}
         <section aria-labelledby="pet-data" className="mt-4 rounded-2xl bg-white dark:bg-surface-900 border border-surface-200/70 dark:border-surface-800 p-5">
           <h2 id="pet-data" className="sr-only">{t('pub.card.dataTitle')}</h2>
@@ -319,6 +413,16 @@ export default function PublicCarteirinhaPage() {
           )}
         </section>
 
+        {/* Vermífugo e antipulgas: última aplicação e próxima data */}
+        <section aria-labelledby="prot-title" className="mt-4 rounded-2xl bg-white dark:bg-surface-900 border border-surface-200/70 dark:border-surface-800 p-5">
+          <h2 id="prot-title" className="text-base font-bold font-display text-surface-900 dark:text-white mb-3">{t('pub.card.protTitle')}</h2>
+          <ul className="space-y-2.5">
+            {(['vermifugo', 'antipulgas'] as const).map(kind => (
+              <ProtectionRow key={kind} kind={kind} p={protOf(kind)} />
+            ))}
+          </ul>
+        </section>
+
         <footer className="mt-4 px-1 text-xs text-surface-600 dark:text-surface-400 leading-relaxed">
           <p>{t('pub.card.footer')}</p>
         </footer>
@@ -339,6 +443,38 @@ export default function PublicCarteirinhaPage() {
         }
       `}</style>
     </main>
+  )
+}
+
+function ProtectionRow({ kind, p }: { kind: CardProtection['kind']; p: CardProtection | null }) {
+  const t = useT()
+  const state: VState | null = !p ? null : stateOf({ next_due: p.next_due } as CardVaccine)
+  return (
+    <li className="rounded-xl border border-surface-200/70 dark:border-surface-800 bg-surface-50/60 dark:bg-surface-800/40 p-3.5">
+      <div className="flex items-start justify-between gap-2">
+        <span className="inline-flex items-center gap-1.5 font-semibold text-sm text-surface-900 dark:text-white">
+          <Bug className="w-4 h-4 text-surface-500" aria-hidden />
+          {kind === 'vermifugo' ? t('pub.card.protVermifugo') : t('pub.card.protAntipulgas')}
+        </span>
+        {p && state ? (
+          <StatusBadge state={state}>{careStateLabel(t, state, daysUntil(p.next_due))}</StatusBadge>
+        ) : (
+          <span className="text-xs text-surface-600 dark:text-surface-400">{t('pub.card.protNone')}</span>
+        )}
+      </div>
+      {p && (
+        <dl className="flex flex-wrap gap-x-4 gap-y-0.5 mt-1.5 text-xs text-surface-600 dark:text-surface-400">
+          <div className="flex gap-1">
+            <dt className="font-medium text-surface-700 dark:text-surface-300">{t('pub.card.given')}</dt>
+            <dd>{fmtDate(p.applied_at)}</dd>
+          </div>
+          <div className="flex gap-1">
+            <dt className="font-medium text-surface-700 dark:text-surface-300">{t('pub.card.next')}</dt>
+            <dd>{fmtDate(p.next_due)}</dd>
+          </div>
+        </dl>
+      )}
+    </li>
   )
 }
 

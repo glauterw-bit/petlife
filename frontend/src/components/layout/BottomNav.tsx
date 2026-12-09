@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  Home, PawPrint, Footprints, ShieldCheck, LayoutGrid,
+  Home, PawPrint, Footprints, ShieldCheck, CreditCard, LayoutGrid,
   Trophy, Route, MapPin, Brain, MailOpen, Crown, FlaskConical, Camera,
   Settings, MessageCircleHeart, BellRing, type LucideIcon,
 } from 'lucide-react'
@@ -14,10 +14,10 @@ import { useT } from '@/contexts/LocaleContext'
 import { haptic } from '@/lib/feedback'
 import { useScrollDirection } from '@/lib/motion'
 import { Sheet } from '@/components/ui/Sheet'
-import { TAB_ROOTS } from './shell'
+import { TAB_ROOTS, useShell } from './shell'
 
 /**
- * Navegação mobile: 4 abas principais (hrefs = TAB_ROOTS de ./shell) + "Mais" (folha com o resto).
+ * Navegação mobile: 4 abas principais (Início, Pets, Carteirinha, Saúde) + "Mais" (folha com o resto).
  *
  * Cápsula flutuante de vidro, 8 px acima da área segura. Vive no TutorShell
  * (montada uma vez), então a pílula da aba ativa desliza de uma aba para
@@ -28,20 +28,23 @@ import { TAB_ROOTS } from './shell'
  * Com menos movimento, nunca encolhe. --bottom-nav-h fica no valor
  * expandido, então o padding das telas não pula.
  */
-const [HOME, PETS, WALKS, HEALTH] = TAB_ROOTS
+const [HOME, PETS, HEALTH] = TAB_ROOTS
+const CARD_ROOT = '/health/vaccines/carteirinha'
 const TABS: { href: string; labelKey: string; Icon: LucideIcon; match: (p: string) => boolean }[] = [
   { href: HOME, labelKey: 'nav.home', Icon: Home, match: p => p === '/dashboard' },
   { href: PETS, labelKey: 'nav.pets', Icon: PawPrint, match: p => p.startsWith('/pets') },
-  { href: WALKS, labelKey: 'nav.walks', Icon: Footprints, match: p => p.startsWith('/walks') },
+  // O href real da aba Carteirinha depende do pet (ver BottomNav); aqui vale só a rota.
+  { href: CARD_ROOT, labelKey: 'nav.card', Icon: CreditCard, match: p => p.startsWith(CARD_ROOT) },
   {
     href: HEALTH,
     labelKey: 'nav.health',
     Icon: ShieldCheck,
-    match: p => p.startsWith('/health') && !p.startsWith('/health/exams'),
+    match: p => p.startsWith('/health') && !p.startsWith('/health/exams') && !p.startsWith(CARD_ROOT),
   },
 ]
 
 const MORE: { href: string; labelKey: string; Icon: LucideIcon }[] = [
+  { href: '/walks', labelKey: 'nav.walks', Icon: Footprints },
   { href: '/reminders', labelKey: 'nav.reminders', Icon: BellRing },
   { href: '/challenges', labelKey: 'nav.challenges', Icon: Trophy },
   { href: '/routines', labelKey: 'nav.routines', Icon: Route },
@@ -61,6 +64,10 @@ export function BottomNav() {
   const pathname = usePathname() ?? ''
   const t = useT()
   const { user } = useAuth()
+  const shell = useShell()
+  // A carteirinha é de um pet: vai ao primeiro (quem tem mais de um troca de pet dentro da tela).
+  const firstPetId = shell?.pets?.[0]?.id
+  const cardHref = firstPetId != null ? `${CARD_ROOT}/${firstPetId}` : '/pets/new'
   const isAdmin = user?.email?.toLowerCase() === 'glauterw@gmail.com'
   const moreItems = isAdmin ? [...MORE, ADMIN_ITEM] : MORE
   const [moreOpen, setMoreOpen] = useState(false)
@@ -150,8 +157,9 @@ export function BottomNav() {
               <span className={cn('block rounded-full bg-primary-100 dark:bg-primary-500/20 w-14 transition-transform duration-200', compact ? 'h-8 -translate-y-[2px]' : 'h-8 -translate-y-[9px]')} />
             </li>
           )}
-          {TABS.map(({ href, labelKey, Icon }) => {
-            const active = activeKey === href
+          {TABS.map(({ href: tabHref, labelKey, Icon }) => {
+            const href = tabHref === CARD_ROOT ? cardHref : tabHref
+            const active = activeKey === tabHref
             return (
               <li key={href} className="relative">
                 <Link
@@ -161,7 +169,7 @@ export function BottomNav() {
                   onClick={() => {
                     if (active) return
                     haptic('tab')
-                    setPendingHref(href)
+                    setPendingHref(tabHref)
                     markPending()
                   }}
                   className={cn(

@@ -180,6 +180,13 @@ export default function DashboardPage() {
   const careSplit = useMemo(() => splitCareRows(summaries, vaccines, t, exclude), [summaries, vaccines, t, exclude?.petId, exclude?.kind, exclude?.vaccineId]) // eslint-disable-line react-hooks/exhaustive-deps
   const hasAbove = !!top?.next || careSplit.attention.length > 0
   const topHasVaccine = !!top && top.items[0].state !== 'never'
+  // Só vale depois que a lista de vacinas chegou (erro de rede não esconde a tela).
+  // Quem já registrou vermífugo/antipulgas ou tem lembrete não é tutor novo:
+  // para ele a tela continua completa (senão somem atrasos e lembretes).
+  const hasOtherCare = reminders.length > 0
+    || (protQ.data?.pets ?? []).some(p => p.kinds.some(k => k.status !== 'never'))
+  const firstVaccinePending = vaxQ.data !== undefined && vaccines.length === 0
+    && remQ.data !== undefined && protQ.data !== undefined && !hasOtherCare
 
   // O guia de primeiros passos (mesma regra do OnboardingChecklist): enquanto
   // estiver na tela, a faixa de Desafios / Convide e ganhe fica escondida.
@@ -247,50 +254,57 @@ export default function DashboardPage() {
               onPhotoChanged={onPhotoChanged}
             />
 
-            {/* O resto da tela chega depois do cartão — e só na 1ª visita. */}
-            <m.div initial={firstVisit ? 'hidden' : false} animate="show" variants={REST_STAGGER}>
-              <StaggerItem>
-                <AttentionList summaries={summaries} vaccines={vaccines} exclude={exclude} onRegister={onRegister} />
-              </StaggerItem>
-
-              <StaggerItem>
-                <WeekList
-                  summaries={summaries}
-                  careRows={careSplit.week}
-                  reminders={reminders}
-                  hasAbove={hasAbove}
-                  newHref={top ? `/reminders?new=1&pet=${top.pet.id}` : '/reminders?new=1'}
-                  onRegister={onRegister}
-                />
-              </StaggerItem>
-
-              <StaggerItem>
-                <PushCard
-                  hasVaccine={vaccines.length > 0}
-                  petName={pushTarget?.pet.name ?? ''}
-                  vaccineName={pushTarget?.items[0].vaccineName}
-                />
-              </StaggerItem>
-
-              {top && (
-                <StaggerItem className="mb-5">
-                  <DailyCheckin key={top.pet.id} pet={top.pet} onDone={() => trackHappyMoment('checkin')} />
-                </StaggerItem>
-              )}
-
-
-              {top && (
+            {/* Sem nenhuma vacina registrada: a tela fica só com o pet e o guia da
+                1ª vacina (ação grande). O resto volta depois da 1ª vacina. */}
+            {firstVaccinePending ? (
+              top && (
+                <OnboardingChecklist pet={pets[0]} hasVaccine={false} hasSent={hasSent} firstName={firstName} />
+              )
+            ) : (
+              /* O resto da tela chega depois do cartão — e só na 1ª visita. */
+              <m.div initial={firstVisit ? 'hidden' : false} animate="show" variants={REST_STAGGER}>
                 <StaggerItem>
-                  <OnboardingChecklist pet={pets[0]} hasVaccine={vaccines.length > 0} hasSent={hasSent} firstName={firstName} />
+                  <AttentionList summaries={summaries} vaccines={vaccines} exclude={exclude} onRegister={onRegister} />
                 </StaggerItem>
-              )}
 
-              {top && (
                 <StaggerItem>
-                  <QuickActions petId={top.pet.id} petName={top.pet.name} hasVaccine={topHasVaccine} showExtras={!checklistActive} />
+                  <WeekList
+                    summaries={summaries}
+                    careRows={careSplit.week}
+                    reminders={reminders}
+                    hasAbove={hasAbove}
+                    newHref={top ? `/reminders?new=1&pet=${top.pet.id}` : '/reminders?new=1'}
+                    onRegister={onRegister}
+                  />
                 </StaggerItem>
-              )}
-            </m.div>
+
+                <StaggerItem>
+                  <PushCard
+                    hasVaccine={vaccines.length > 0}
+                    petName={pushTarget?.pet.name ?? ''}
+                    vaccineName={pushTarget?.items[0].vaccineName}
+                  />
+                </StaggerItem>
+
+                {top && (
+                  <StaggerItem className="mb-5">
+                    <DailyCheckin key={top.pet.id} pet={top.pet} onDone={() => trackHappyMoment('checkin')} />
+                  </StaggerItem>
+                )}
+
+                {top && (
+                  <StaggerItem>
+                    <OnboardingChecklist pet={pets[0]} hasVaccine={vaccines.length > 0} hasSent={hasSent} firstName={firstName} />
+                  </StaggerItem>
+                )}
+
+                {top && (
+                  <StaggerItem>
+                    <QuickActions petId={top.pet.id} petName={top.pet.name} hasVaccine={topHasVaccine} showExtras={!checklistActive} />
+                  </StaggerItem>
+                )}
+              </m.div>
+            )}
           </div>
         )}
       </PullToRefresh>

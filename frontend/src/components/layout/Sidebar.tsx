@@ -32,16 +32,19 @@ interface NavItem {
   children?: { href: string; labelKey: string; icon: React.ReactNode }[]
 }
 
+const CARD_ROOT = '/health/vaccines/carteirinha'
+
 const navItems: NavItem[] = [
   { href: '/dashboard', icon: <LayoutDashboard className="w-5 h-5" />, labelKey: 'v.side.dashboard' },
   { href: '/pets', icon: <PawPrint className="w-5 h-5" />, labelKey: 'dash.myPets' },
+  // Centro do produto: fica no 1º nível (o href final leva o id do pet, ver `linkFor`).
+  { href: CARD_ROOT, icon: <CreditCard className="w-5 h-5" />, labelKey: 'nav.card' },
   {
     href: '/health',
     icon: <Heart className="w-5 h-5" />,
     labelKey: 'nav.health',
     children: [
       { href: '/health/vaccines', labelKey: 'v.side.vaccines', icon: <Syringe className="w-4 h-4" /> },
-      { href: '/health/vaccines/carteirinha/__PET__', labelKey: 'v.side.card', icon: <CreditCard className="w-4 h-4" /> },
       { href: '/health/exams', labelKey: 'v.side.exams', icon: <FlaskConical className="w-4 h-4" /> },
     ],
   },
@@ -94,8 +97,17 @@ export function Sidebar({ pets = [], activePetId, onPetChange }: SidebarProps) {
     router.push('/')
   }
 
+  /** A carteirinha é de um pet: o ativo, ou o primeiro; sem pet, vai cadastrar. */
+  function linkFor(href: string) {
+    if (href !== CARD_ROOT) return href
+    const id = activePet?.id
+    return id != null ? `${CARD_ROOT}/${id}` : '/pets/new'
+  }
+
   function isActive(href: string) {
     if (href === '/dashboard') return pathname === href
+    // Na carteirinha só "Carteirinha" fica marcada, não também "Saúde".
+    if (href !== CARD_ROOT && pathname.startsWith(CARD_ROOT)) return false
     return pathname.startsWith(href)
   }
 
@@ -232,7 +244,7 @@ export function Sidebar({ pets = [], activePetId, onPetChange }: SidebarProps) {
           return (
             <Link
               key={item.href}
-              href={item.href}
+              href={linkFor(item.href)}
               className={cn(
                 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all',
                 isActive(item.href)

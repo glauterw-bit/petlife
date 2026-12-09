@@ -14,6 +14,7 @@ import { Sheet } from '@/components/ui/Sheet'
 import { Button } from '@/components/ui/Button'
 import { SuccessCheck } from '@/components/ui/SuccessCheck'
 import { useHideAssistant } from '@/components/layout/shell'
+import { useToast } from '@/components/ui/ToastContext'
 import { cn, plusDaysISO, todayLocalISO } from '@/lib/utils'
 import { ageInWeeks, vaccineNextDueDays } from '@/lib/care'
 
@@ -29,6 +30,12 @@ import { ageInWeeks, vaccineNextDueDays } from '@/lib/care'
  * tela da carteirinha, com o link público): é o motivo de o tutor estar aqui
  * e o que traz quem recebe para o app. O PDF fica como opção menor, e não há
  * convite de plano neste momento — pedir assinatura logo após o envio atrapalha.
+ *
+ * O backend exige a data de aplicação (date_given é obrigatório), então não
+ * existe "salvar sem data": quem não está com a carteirinha na mão escolhe
+ * "Vou ver na carteirinha e registro depois", que só cria o lembrete.
+ * A permissão de aviso NÃO é pedida aqui: quem pede é a tela de vacinas,
+ * depois que a 1ª vacina foi salva (PushPrimer).
  *
  * "Não sei" se desdobra em duas saídas, nenhuma grava data estimada:
  *  - "Vou ver na carteirinha" → lembrete de confirmar em 7 dias;
@@ -56,6 +63,7 @@ export function VaccineQuickStart({ pet, onCreated, onClose, onPhoto, onDone }: 
   onDone?: (created: Vaccine[]) => void
 }) {
   const t = useT()
+  const { error: toastError } = useToast()
   const uid = useId()
   const today = todayLocalISO()
   // Nome gravado na vacina no idioma do aparelho; normalizeVaccineName + RABIES
@@ -107,6 +115,29 @@ export function VaccineQuickStart({ pet, onCreated, onClose, onPhoto, onDone }: 
       }))
     })
     await Promise.all(jobs.map(j => j.catch(() => {})))
+  }
+
+  /** "Registro depois": sem data não há o que gravar; só o lembrete de conferir em 7 dias. */
+  async function later() {
+    if (saving) return
+    setSaving(true)
+    track('quickstart_later')
+    try {
+      await remindersApi.create({
+        pet_id: pet.id,
+        title: t('h.qs.reminderTitle', { name: pet.name }),
+        due_date: plusDaysISO(today, 7),
+        type: 'vaccine',
+      })
+    } catch {
+      // Sem lembrete não finge que salvou: avisa e deixa a tela aberta.
+      setSaving(false)
+      toastError(t('h.heat.errSave'))
+      return
+    }
+    haptic('saved')
+    setSaving(false)
+    onClose()
   }
 
   async function save() {
@@ -226,6 +257,11 @@ export function VaccineQuickStart({ pet, onCreated, onClose, onPhoto, onDone }: 
           <Button size="lg" fullWidth loading={saving} disabled={!anyAnswered} onClick={save}>
             {anyDate ? t('h.qs.save') : t('h.qs.saveUnknown')}
           </Button>
+          {!anyAnswered && (
+            <Button variant="soft" fullWidth disabled={saving} onClick={later}>
+              {t('h.qs.later')}
+            </Button>
+          )}
           <Button variant="ghost" fullWidth onClick={() => { track('quickstart_skipped'); onClose() }}>
             {t('h.qs.skip')}
           </Button>
@@ -233,27 +269,25 @@ export function VaccineQuickStart({ pet, onCreated, onClose, onPhoto, onDone }: 
       }
     >
       {onPhoto && (
-        <button
-          type="button"
-          onClick={() => { track('quickstart_photo'); onPhoto() }}
-          className={cn(
-            'pressable-card w-full mb-5 flex items-center gap-3 p-3.5 rounded-2xl border text-left transition-[box-shadow,background-color,border-color] duration-200',
-            allUnknown
-              ? 'border-primary-600 bg-primary-50 ring-2 ring-primary-500/40 shadow-card dark:border-primary-400 dark:bg-primary-500/15'
-              : 'border-primary-200 bg-primary-50 dark:border-primary-500/30 dark:bg-primary-500/10',
-          )}
-        >
-          <span className="w-11 h-11 rounded-xl bg-primary-700 text-white dark:bg-primary-500 dark:text-surface-950 flex items-center justify-center shrink-0">
-            <Camera className="w-5 h-5" aria-hidden />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold text-surface-900 dark:text-white">{t('care.qsPhotoTitle')}</span>
-            <span className="block text-[13px] text-surface-600 dark:text-surface-300">
-              {allUnknown ? t('h2.qs.photoBoth') : t('care.qsPhotoDesc')}
+        <>
+          <button
+            type="button"
+            onClick={() => { track('quickstart_photo'); onPhoto() }}
+            className="pressable-card w-full flex items-center gap-4 p-5 rounded-3xl border-2 text-left border-primary-600 bg-primary-50 shadow-card dark:border-primary-400 dark:bg-primary-500/15 min-h-[96px]"
+          >
+            <span className="w-14 h-14 rounded-2xl bg-primary-700 text-white dark:bg-primary-500 dark:text-surface-950 flex items-center justify-center shrink-0">
+              <Camera className="w-7 h-7" aria-hidden />
             </span>
-          </span>
-          <ChevronRight className="w-5 h-5 text-primary-700 dark:text-primary-300 shrink-0" aria-hidden />
-        </button>
+            <span className="min-w-0 flex-1">
+              <span className="block font-display text-lg font-extrabold leading-tight text-surface-900 dark:text-white">{t('care.qsPhotoTitle')}</span>
+              <span className="block text-sm mt-0.5 text-surface-600 dark:text-surface-300">
+                {allUnknown ? t('h2.qs.photoBoth') : t('care.qsPhotoDesc')}
+              </span>
+            </span>
+            <ChevronRight className="w-5 h-5 text-primary-700 dark:text-primary-300 shrink-0" aria-hidden />
+          </button>
+          <p className="my-4 text-center text-[13px] font-medium text-surface-500 dark:text-surface-400">{t('h.qs.or')}</p>
+        </>
       )}
 
       <div className="space-y-4 pb-1">

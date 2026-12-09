@@ -64,6 +64,24 @@ URGENCY_LABEL: Dict[str, Dict[str, str]] = {
 }
 
 
+SOURCE_LABEL: Dict[str, Dict[str, str]] = {
+    "en": {
+        "wsava2024": "WSAVA 2024",
+        "esccap": "ESCCAP (worm guidelines)",
+        "rabies": "Vaccine label and local law",
+        "label": "Product label",
+        "general": "General guidance, check with your vet",
+    },
+    "es": {
+        "wsava2024": "WSAVA 2024",
+        "esccap": "ESCCAP (guía de parásitos)",
+        "rabies": "Prospecto de la vacuna y normativa local",
+        "label": "Prospecto del producto",
+        "general": "Orientación general, confírmalo con el veterinario",
+    },
+}
+
+
 # ── Tradução por par exato (título PT, descrição PT) ─────────────────────
 # Formato: (titulo_pt, descricao_pt): {"en": (t, d), "es": (t, d)}
 TRANSLATIONS: Dict[Tuple[str, str], Dict[str, Tuple[str, str]]] = {
@@ -80,17 +98,21 @@ TRANSLATIONS: Dict[Tuple[str, str], Dict[str, Tuple[str, str]]] = {
         "en": ("Rabies vaccine", "From 12-16 weeks of age. Required for travel and in many places; check your local rules."),
         "es": ("Vacuna antirrábica", "A partir de los 3-4 meses. Exigida para viajar y en muchos lugares; consulta la normativa local."),
     },
-    ("Vermífugo", "Vermifugar a cada 15 dias até 3 meses, depois mensal até 6 meses."): {
-        "en": ("Deworming", "Every 2 weeks until 3 months of age, then monthly until 6 months."),
-        "es": ("Desparasitación", "Cada 15 días hasta los 3 meses, luego mensual hasta los 6 meses."),
+    ("Reforço da V8/V10 com 26 semanas (6 meses)", "Uma dose a mais da polivalente com 26 semanas de idade ou depois, em vez de esperar 1 ano. Protege o filhote em que as primeiras doses podem não ter funcionado por causa dos anticorpos da mãe. Combine a data com o veterinário."): {
+        "en": ("DHPP booster at 26 weeks (6 months)", "One extra dose of the core combination vaccine at 26 weeks of age or later, instead of waiting a year. It protects puppies whose first doses may not have worked because of their mother's antibodies. Agree on the date with your vet."),
+        "es": ("Refuerzo de la polivalente a las 26 semanas (6 meses)", "Una dosis más de la vacuna múltiple a las 26 semanas de edad o después, en lugar de esperar un año. Protege al cachorro en el que las primeras dosis pueden no haber funcionado por los anticuerpos de la madre. Acuerda la fecha con el veterinario."),
+    },
+    ("Vermífugo", "A cada 15 dias desde as 2 semanas de vida até 2 semanas depois do desmame. Depois, todo mês até 6 meses se ele tem contato com rua ou outros animais. Combine com o veterinário."): {
+        "en": ("Deworming", "Every 2 weeks from 2 weeks of age until 2 weeks after weaning. Then monthly until 6 months if the puppy goes outside or meets other animals. Check with your vet."),
+        "es": ("Desparasitación", "Cada 15 días desde las 2 semanas de vida hasta 2 semanas después del destete. Luego, cada mes hasta los 6 meses si sale a la calle o tiene contacto con otros animales. Consúltalo con el veterinario."),
     },
     ("Castração (planejamento)", "Conversar com o veterinário sobre castração entre 6-12 meses."): {
         "en": ("Spay/neuter (planning)", "Discuss spay/neuter timing with your vet, usually between 6-12 months."),
         "es": ("Castración (planificación)", "Consultar con el veterinario la castración entre los 6-12 meses."),
     },
-    ("Reforço anual V8/V10", "Revacinar polivalente uma vez por ano."): {
-        "en": ("Annual DHPP booster", "Revaccinate with the core combination vaccine once a year."),
-        "es": ("Refuerzo anual polivalente", "Revacunar con la múltiple una vez al año."),
+    ("Reforço anual V8/V10", "Revacinar uma vez por ano. A proteção contra leptospirose, que faz parte da V8/V10, só dura cerca de 1 ano."): {
+        "en": ("Annual DHPP/leptospirosis booster", "Revaccinate once a year. Leptospirosis protection, included in many combination vaccines, only lasts about 1 year."),
+        "es": ("Refuerzo anual polivalente", "Revacunar una vez al año. La protección contra la leptospirosis, incluida en la múltiple, dura cerca de 1 año."),
     },
     ("Reforço anual antirrábica", "Antirrábica deve ser reforçada anualmente."): {
         "en": ("Rabies booster", "Boosters every 1-3 years depending on the vaccine and your state law."),
@@ -124,9 +146,9 @@ TRANSLATIONS: Dict[Tuple[str, str], Dict[str, Tuple[str, str]]] = {
         "en": ("Annual rabies + DHPP boosters", "Keep the vaccination schedule current even in the senior years."),
         "es": ("Refuerzo anual antirrábica + polivalente", "Mantener el calendario de vacunación incluso en la tercera edad."),
     },
-    ("Avaliação articular", "Sinais de artrose? Considerar suplementação (condroitina, ômega-3)."): {
-        "en": ("Joint assessment", "Signs of arthritis? Consider supplements (chondroitin/glucosamine)."),
-        "es": ("Evaluación articular", "¿Signos de artrosis? Considerar suplementos (condroitina/glucosamina)."),
+    ("Avaliação articular", "Dificuldade para levantar, subir escada ou pular? Leve ao veterinário para avaliar as articulações."): {
+        "en": ("Joint assessment", "Trouble getting up, climbing stairs or jumping? Take your dog to the vet to check the joints."),
+        "es": ("Evaluación articular", "¿Le cuesta levantarse, subir escaleras o saltar? Llévalo al veterinario para revisar las articulaciones."),
     },
     # ---------------- GATO ----------------
     ("Vacina V3, V4 ou V5 (1ª dose)", "Primeira dose da vacina felina polivalente — a partir de 60 dias."): {
@@ -136,6 +158,10 @@ TRANSLATIONS: Dict[Tuple[str, str], Dict[str, Tuple[str, str]]] = {
     ("Vacina V3/V4/V5 (doses seguintes)", "Série de vacinas a cada 3-4 semanas até 16 semanas de idade ou mais (geralmente 3 doses). Confirme com o veterinário."): {
         "en": ("FVRCP vaccine (following doses)", "A series every 3-4 weeks until 16 weeks of age or older (usually 3 doses). Confirm with your vet."),
         "es": ("Vacuna trivalente felina (dosis siguientes)", "Serie de vacunas cada 3-4 semanas hasta las 16 semanas de edad o más (normalmente 3 dosis). Confírmalo con el veterinario."),
+    },
+    ("Reforço da V3/V4/V5 com 26 semanas (6 meses)", "Uma dose a mais da vacina felina com 26 semanas de idade ou depois, em vez de esperar 1 ano. Protege o filhote em que as primeiras doses podem não ter funcionado por causa dos anticorpos da mãe. Combine a data com o veterinário."): {
+        "en": ("FVRCP booster at 26 weeks (6 months)", "One extra dose of the core feline vaccine at 26 weeks of age or later, instead of waiting a year. It protects kittens whose first doses may not have worked because of their mother's antibodies. Agree on the date with your vet."),
+        "es": ("Refuerzo de la trivalente felina a las 26 semanas (6 meses)", "Una dosis más de la vacuna felina a las 26 semanas de edad o después, en lugar de esperar un año. Protege al gatito en el que las primeras dosis pueden no haber funcionado por los anticuerpos de la madre. Acuerda la fecha con el veterinario."),
     },
     ("Vacina Antirrábica", "Aplicar a partir dos 4 meses; reforço anual."): {
         "en": ("Rabies vaccine", "From 12-16 weeks of age; boosters every 1-3 years per state law."),
@@ -153,9 +179,9 @@ TRANSLATIONS: Dict[Tuple[str, str], Dict[str, Tuple[str, str]]] = {
         "en": ("Spay/neuter", "Talk to your vet about the right age."),
         "es": ("Castración", "Consulta con el veterinario la edad ideal."),
     },
-    ("Reforço anual V3/V4/V5", "Revacinar polivalente felina anualmente."): {
-        "en": ("Annual FVRCP booster", "Revaccinate with the core feline vaccine yearly."),
-        "es": ("Refuerzo anual trivalente felina", "Revacunar con la múltiple felina anualmente."),
+    ("Reforço anual V3/V4/V5", "No Brasil o reforço costuma ser anual. Para gatos que não saem de casa, a WSAVA aceita intervalos maiores. Combine com o veterinário."): {
+        "en": ("FVRCP booster", "Many clinics boost yearly. For indoor-only cats, WSAVA accepts longer intervals. Agree on the schedule with your vet."),
+        "es": ("Refuerzo de la trivalente felina", "Muchas clínicas refuerzan cada año. Para gatos que no salen de casa, la WSAVA acepta intervalos más largos. Acuérdalo con el veterinario."),
     },
     ("Vermífugo trimestral", "A cada 3 meses para gatos com acesso à rua; semestral pra apartamento."): {
         "en": ("Quarterly deworming", "Every 3 months for outdoor cats; every 6 months for indoor cats."),
@@ -210,6 +236,8 @@ def localize_plan(plan: Dict, locale: Optional[str]) -> Dict:
             item["title"], item["description"] = tr[loc]
         item["category_label"] = CATEGORY_LABEL[loc].get(s.get("category", ""), s.get("category", ""))
         item["urgency_label"] = URGENCY_LABEL[loc].get(s.get("urgency", ""), s.get("urgency", ""))
+        src = s.get("source", "general")
+        item["source_label"] = SOURCE_LABEL[loc].get(src, SOURCE_LABEL[loc]["general"])
         suggestions.append(item)
     out["suggestions"] = suggestions
     return out

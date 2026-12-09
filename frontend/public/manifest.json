@@ -22,7 +22,7 @@
     {
       "name": "Vyron IA",
       "short_name": "IA",
-      "description": "Conversar com a assistente veterinária",
+      "description": "Conversar com a Vyron, assistente de saúde do PetLife",
       "url": "/dashboard?chat=1"
     },
     {

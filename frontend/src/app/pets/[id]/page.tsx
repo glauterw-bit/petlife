@@ -616,6 +616,9 @@ export default function PetProfilePage() {
                         </span>
                       </div>
                       <p className="mt-1 text-[13px] text-surface-600 dark:text-surface-300 leading-relaxed">{s.description}</p>
+                      {s.source_label && (
+                        <p className="mt-0.5 text-xs text-surface-500 dark:text-surface-400">{t('pw.pet.source', { source: s.source_label })}</p>
+                      )}
                       {canRegister && (
                         regHref ? (
                           <Link

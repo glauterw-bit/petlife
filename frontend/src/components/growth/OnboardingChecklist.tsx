@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { PawPrint, Camera, Syringe, Send, Check, ArrowRight, X, Sparkles } from 'lucide-react'
 import type { Pet } from '@/lib/api'
 import { useT } from '@/contexts/LocaleContext'
+import { haptic } from '@/lib/feedback'
 
 /**
  * Guia de primeiros passos — ativação do usuário novo.
@@ -16,6 +17,10 @@ import { useT } from '@/contexts/LocaleContext'
  * O último passo é ENVIAR a carteirinha (não mais o passeio): é o uso que
  * resolve um problema real do tutor e leva o app a quem recebe o link.
  * "Concluído" vem da marca local gravada pelo "Enviar para…" (lib/cardLink).
+ *
+ * Sem nenhuma vacina (`hasVaccine` false) o guia vira uma só ação grande,
+ * "Registrar a 1ª vacina", logo abaixo do cartão do pet; nesse estado ele não
+ * pode ser dispensado (a tela inicial fica sem o resto até a 1ª vacina).
  */
 
 const DISMISS_KEY = 'petlife_onboarding_v1_dismissed'
@@ -93,8 +98,41 @@ export function OnboardingChecklist({
   const pct = Math.round((doneCount / total) * 100)
   const allDone = doneCount === total
 
-  // Ainda hidratando, já concluiu tudo, ou usuário fechou → não mostra.
-  if (dismissed === null || dismissed || allDone) return null
+  // Ainda hidratando → não mostra.
+  if (dismissed === null) return null
+
+  // Antes da 1ª vacina: uma ação só, grande (mesmo que o guia tenha sido fechado).
+  if (!hasVaccine) {
+    const first = steps[2]
+    return (
+      <div className="relative rounded-3xl border tone-brand-bg p-5 mb-6 overflow-hidden">
+        <div
+          className="pointer-events-none absolute -top-16 -right-12 w-48 h-48 rounded-full bg-primary-400 opacity-[0.10] blur-3xl"
+          aria-hidden
+        />
+        <div className="relative">
+          <div className="flex items-center gap-1.5">
+            <Sparkles className="w-4 h-4 text-primary-700 dark:text-primary-300 shrink-0" aria-hidden />
+            <h2 className="font-display text-base font-bold text-surface-900 dark:text-white">
+              {t('onb.title', { name: firstName ? `, ${firstName}` : '' })}
+            </h2>
+          </div>
+          <p className="text-sm text-surface-600 dark:text-surface-300 mt-1">{t('onb.first.sub')}</p>
+          <Link
+            href={first.href ?? '/health/vaccines'}
+            onClick={() => haptic('tap')}
+            className="pressable mt-4 flex items-center justify-center gap-2.5 w-full min-h-[56px] rounded-2xl bg-primary-700 text-white dark:bg-primary-500 dark:text-surface-950 font-display text-base font-extrabold px-4 shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          >
+            <Syringe className="w-5 h-5" aria-hidden />
+            {first.label}
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  // Já concluiu tudo, ou usuário fechou → não mostra.
+  if (dismissed || allDone) return null
 
   function dismiss() {
     try { localStorage.setItem(DISMISS_KEY, '1') } catch {}

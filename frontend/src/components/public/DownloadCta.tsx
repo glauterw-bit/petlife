@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { Download, PawPrint } from 'lucide-react'
+import { Check, Copy, Download, PawPrint } from 'lucide-react'
 import { track } from '@/lib/track'
 import { useT } from '@/contexts/LocaleContext'
 import { buttonClasses } from '@/components/ui/Button'
@@ -61,6 +61,7 @@ export function DownloadCta({
   sub,
   campanha,
   refCode,
+  compact = false,
   className = '',
 }: {
   headline: string
@@ -69,24 +70,69 @@ export function DownloadCta({
   campanha?: string
   /** Código de indicação de quem mandou o link: vai para o cadastro (?ref=). */
   refCode?: string | null
+  /** Faixa enxuta para o topo da página: não repete a visita (public_view) e marca o clique como ':topo'. */
+  compact?: boolean
   className?: string
 }) {
   const t = useT()
   const [os, setOs] = useState<Os>('other')
   useEffect(() => {
     setOs(detectOs())
-    track('public_view', { meta: campanha || 'publico' })
-  }, [campanha])
+    if (!compact) track('public_view', { meta: campanha || 'publico' })
+  }, [campanha, compact])
 
   const play = playStoreUrl(campanha)
   const playTest = process.env.NEXT_PUBLIC_PLAY_TEST_URL
   const showApple = os !== 'android'
   const showPlay = os !== 'ios' && !!play
   const showPlayTest = os === 'android' && !play && !!playTest
-  const click = (destino: string) => track('public_cta_click', { meta: `${campanha || 'publico'}:${destino}` })
+  const click = (destino: string) =>
+    track('public_cta_click', { meta: `${campanha || 'publico'}:${destino}${compact ? '_topo' : ''}` })
 
   const storeBtn =
     'pressable inline-flex items-center justify-center gap-2 min-h-[48px] bg-surface-900 dark:bg-white text-white dark:text-surface-900 px-5 rounded-xl text-sm font-semibold hover:opacity-90 transition-opacity'
+
+  // O código de indicação se perde no caminho da loja (o link ?ref= não sobrevive
+  // à instalação), então fica visível para a pessoa copiar e digitar no cadastro.
+  const refHint = refCode ? <RefCodeHint code={refCode} onCopy={() => click('copiar_codigo')} /> : null
+
+  if (compact) {
+    return (
+      <div
+        className={`bg-white dark:bg-surface-900 rounded-2xl border border-surface-200/70 dark:border-surface-800 p-3.5 print:hidden ${className}`}
+      >
+        <div className="flex items-center gap-2 mb-2.5">
+          <span className="w-7 h-7 shrink-0 bg-primary-700 dark:bg-primary-500 rounded-lg flex items-center justify-center">
+            <PawPrint className="w-4 h-4 text-white dark:text-surface-950" aria-hidden />
+          </span>
+          <p className="text-sm text-surface-800 dark:text-surface-100 font-semibold leading-snug">{headline}</p>
+        </div>
+        <div className="flex flex-col sm:flex-row gap-2">
+          {showApple && (
+            <a href={appStoreUrl(campanha)} target="_blank" rel="noreferrer" onClick={() => click('app_store')} className={`${storeBtn} flex-1`}>
+              <Download className="w-4 h-4" aria-hidden /> {t('pub.cta.appStore')}
+            </a>
+          )}
+          {showPlay && play && (
+            <a href={play} target="_blank" rel="noreferrer" onClick={() => click('google_play')} className={`${storeBtn} flex-1`}>
+              <Download className="w-4 h-4" aria-hidden /> {t('pub.cta.googlePlay')}
+            </a>
+          )}
+          {/* Android sem Play ainda: só "usar no navegador", como no CTA completo */}
+          {(!showApple || os === 'other') && !showPlay && (
+            <Link
+              href={refCode ? `/auth/register?ref=${encodeURIComponent(refCode)}` : '/auth/register'}
+              onClick={() => click('navegador')}
+              className={buttonClasses('primary', 'md', true, 'min-h-[48px] flex-1')}
+            >
+              <PawPrint className="w-4 h-4" aria-hidden /> {t('pub.cta.browser')}
+            </Link>
+          )}
+        </div>
+        {refHint}
+      </div>
+    )
+  }
 
   return (
     <div
@@ -132,8 +178,40 @@ export function DownloadCta({
           </a>
         )}
       </div>
+      {refHint}
 
       <p className="text-[11px] text-surface-500 dark:text-surface-400 mt-3">{t('pub.cta.footer')}</p>
+    </div>
+  )
+}
+
+/** "Use o código X ao criar sua conta", com botão de copiar. */
+function RefCodeHint({ code, onCopy }: { code: string; onCopy: () => void }) {
+  const t = useT()
+  const [copied, setCopied] = useState(false)
+  async function copy() {
+    onCopy()
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      // sem permissão de copiar: o código continua visível na tela para anotar
+    }
+  }
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-surface-700 dark:text-surface-300">
+      <span>{t('pub.cta.refUse')}</span>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={t('pub.cta.refCopy', { code })}
+        className="inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-lg bg-surface-100 dark:bg-surface-800 font-mono text-sm font-bold tracking-wide text-surface-900 dark:text-white"
+      >
+        {code}
+        {copied ? <Check className="w-3.5 h-3.5 text-primary-700 dark:text-primary-300" aria-hidden /> : <Copy className="w-3.5 h-3.5" aria-hidden />}
+      </button>
+      <span role="status" className="sr-only">{copied ? t('pub.cta.refCopied') : ''}</span>
     </div>
   )
 }

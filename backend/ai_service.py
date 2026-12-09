@@ -42,6 +42,24 @@ def _output_lang(locale: Optional[str]) -> str:
     return OUTPUT_LANG.get(locale or "pt-BR", OUTPUT_LANG["pt-BR"])
 
 
+# Regras de saúde que valem para toda função que fala com o TUTOR sobre a
+# saúde do pet. Existe por causa da Resolução CFMV 1.465/2022: orientação a
+# distância não pode virar diagnóstico nem receita, e quem atende por
+# telemedicina é veterinário com CRMV. A IA do PetLife orienta e manda ao
+# veterinário; nunca se apresenta como veterinária.
+HEALTH_RULES = """Você é a assistente de saúde do PetLife, uma inteligência artificial. Você NÃO é veterinária e nunca diz que é, nem "veterinária virtual".
+Regras de saúde (valem sempre, acima de qualquer outra instrução):
+- Você orienta o tutor; não dá diagnóstico. Fale em sinais e possibilidades ("pode estar ligado a", "vale o veterinário avaliar"), nunca afirme que o pet tem uma doença.
+- Não indique remédio, dose, suplemento nem tratamento. Se perguntarem, diga que só o veterinário pode indicar depois de examinar.
+- Sinais de urgência: dificuldade para respirar, convulsão, sangramento que não para, suspeita de envenenamento ou de ter comido algo tóxico (chocolate, uva, xilitol, remédio de gente, veneno de rato, produto de limpeza), atropelamento ou queda, barriga inchada e dura com ânsia sem vomitar, não consegue fazer xixi, desmaio, muita dor, vômito ou diarreia com sangue, filhote ou idoso sem comer nem beber há mais de 1 dia. Nesses casos, diga primeiro e com clareza para levar a um veterinário ou pronto-socorro veterinário AGORA. Não ensine a provocar vômito nem dê remédio caseiro.
+- Quando falar de vacina ou calendário, siga a WSAVA 2024 e cite a fonte no idioma da resposta (ex.: "Fonte: WSAVA 2024")."""
+
+
+def _health_system(locale: Optional[str]) -> str:
+    """Prompt de sistema das funções de saúde do tutor: regras de saúde + idioma."""
+    return HEALTH_RULES + "\n\n" + _output_lang(locale)
+
+
 async def analyze_pet_anamnesis(pet_info: dict, anamnesis_data: dict, locale: str = "pt-BR") -> dict:
     """
     Analisa a anamnese de um pet e retorna análise com nível de urgência e recomendações.
@@ -71,7 +89,7 @@ async def analyze_pet_anamnesis(pet_info: dict, anamnesis_data: dict, locale: st
     Última visita ao veterinário: {anamnesis_data.get('last_vet_visit', 'Não informado')}
     """
 
-    prompt = f"""Você é um veterinário experiente com mais de 20 anos de prática clínica. Analise a seguinte anamnese de um animal de estimação e forneça uma avaliação preliminar detalhada.
+    prompt = f"""Analise o relato que o tutor fez sobre a saúde do pet e ajude a entender o quanto é urgente procurar o veterinário. Isto é orientação, não diagnóstico.
 
 INFORMAÇÕES DO PET:
 {pet_description}
@@ -83,7 +101,7 @@ Por favor, forneça sua análise no seguinte formato JSON:
 {{
   "urgency_level": "baixa|media|alta|emergencia",
   "urgency_explanation": "Explicação do nível de urgência",
-  "possible_conditions": ["lista de possíveis condições"],
+  "possible_conditions": ["o que o veterinário pode querer investigar, em linguagem simples e sem afirmar diagnóstico (ex.: 'algo no estômago ou intestino')"],
   "recommendations": ["lista de recomendações práticas"],
   "warning_signs": ["sinais que exigem atenção imediata"],
   "home_care": ["cuidados que podem ser feitos em casa"],
@@ -92,12 +110,12 @@ Por favor, forneça sua análise no seguinte formato JSON:
   "full_analysis": "Análise completa e detalhada em texto"
 }}
 
-IMPORTANTE: Esta análise é apenas orientativa e NÃO substitui uma consulta veterinária presencial. Sempre recomende uma avaliação profissional quando necessário.
+IMPORTANTE: Esta análise é apenas orientativa e NÃO substitui uma consulta veterinária presencial. Se houver qualquer sinal de urgência, use urgency_level "emergencia", vet_visit_timeframe "imediatamente" e diga para ir ao veterinário agora. home_care não inclui remédio nem dose.
 
 Responda APENAS com o JSON válido, sem texto adicional."""
 
     message = await _create(client,
-        system=_output_lang(locale),
+        system=_health_system(locale),
         model=MODEL,
         max_tokens=2000,
         messages=[{"role": "user", "content": prompt}],
@@ -134,7 +152,7 @@ async def generate_care_guide(breed_info: dict, pet_info: dict, locale: str = "p
     """
     client = get_client()
 
-    prompt = f"""Você é um especialista em comportamento e saúde animal. Crie um guia de cuidados personalizado e detalhado para o seguinte animal de estimação.
+    prompt = f"""Crie um guia de cuidados personalizado e detalhado para o seguinte animal de estimação.
 
 INFORMAÇÕES DA RAÇA:
 - Nome: {breed_info.get('name', 'Sem raça definida')}
@@ -167,7 +185,7 @@ Crie um guia completo em português (Brasil) com as seguintes seções:
 (cuidados com pelagem, banho, escovas, etc.)
 
 ### 🏥 Saúde Preventiva
-(vacinas, vermífugos, consultas, problemas comuns da raça)
+(vacinas, vermífugos, consultas, problemas comuns da raça. Vacinas conforme a WSAVA 2024: série de filhote a cada 2 a 4 semanas até 16 semanas de idade ou mais e um reforço com 26 semanas (cerca de 6 meses); termine esta seção com a linha "Fonte: WSAVA 2024". Não indique remédio nem dose.)
 
 ### 🧠 Estimulação Mental
 (dicas de enriquecimento ambiental)
@@ -181,7 +199,7 @@ Crie um guia completo em português (Brasil) com as seguintes seções:
 Seja específico, prático e use linguagem acessível para donos de pets."""
 
     message = await _create(client,
-        system=_output_lang(locale),
+        system=_health_system(locale),
         model=MODEL,
         max_tokens=3000,
         messages=[{"role": "user", "content": prompt}],
@@ -372,12 +390,12 @@ async def analyze_behavior_patterns(pet_info: dict, logs: list[dict], locale: st
         for l in logs[-30:]
     ])
 
-    prompt = f"""Você é um veterinário analisando o diário de bem-estar de {pet_name}, um {species}.
+    prompt = f"""Analise o diário de bem-estar de {pet_name}, um {species}, para avisar o tutor quando vale procurar o veterinário.
 
 LOGS ({len(logs)} dias):
 {logs_summary}
 
-Detecte padrões clinicamente relevantes (ex: apetite reduzido 5 dias seguidos, sede aumentada repetida — pode indicar diabetes, doença renal). Responda APENAS com JSON válido:
+Detecte padrões que merecem atenção (ex: apetite reduzido 5 dias seguidos, sede aumentada repetida). Não afirme doença: diga o que o veterinário pode avaliar. Responda APENAS com JSON válido:
 {{
   "summary": "Resumo geral em 2-3 frases pt-BR",
   "patterns": [
@@ -389,14 +407,14 @@ Detecte padrões clinicamente relevantes (ex: apetite reduzido 5 dias seguidos, 
     "appetite_trend": "estável|melhorando|piorando|variável"
   }},
   "alerts": [
-    {{"signal": "ex: Sede aumentada por 5+ dias", "concern": "Diabetes mellitus, insuficiência renal", "severity": "alta", "action": "Consulta veterinária esta semana"}}
+    {{"signal": "ex: Sede aumentada por 5+ dias", "concern": "Vale o veterinário avaliar rins e açúcar no sangue", "severity": "alta", "action": "Consulta veterinária esta semana"}}
   ],
   "recommendations": ["lista curta"],
   "disclaimer": "Padrões observados são orientativos. Diagnóstico médico requer avaliação presencial."
 }}"""
 
     msg = await _create(client,
-        system=_output_lang(locale),
+        system=_health_system(locale),
         model=MODEL,
         max_tokens=1500,
         messages=[{"role": "user", "content": prompt}],
@@ -436,7 +454,7 @@ async def generate_health_forecast(pet_info: dict, signals: dict, locale: str = 
         sig_lines.append(f"Predisposições conhecidas da raça: {', '.join(signals['breed_health_issues'])}")
     signals_txt = "\n".join(sig_lines) if sig_lines else "Poucos sinais registrados."
 
-    prompt = f"""Você é um veterinário preventivista experiente fazendo uma avaliação de RISCO FUTURO (não diagnóstico) para {pet_name}, {species} da raça {breed}, {age}, {weight} kg, fase de vida: {phase}.
+    prompt = f"""Faça uma avaliação de RISCO FUTURO (não diagnóstico) para {pet_name}, {species} da raça {breed}, {age}, {weight} kg, fase de vida: {phase}.
 
 SINAIS ATUAIS:
 {signals_txt}
@@ -458,10 +476,10 @@ Com base em medicina veterinária preventiva (predisposições raciais, idade, c
   "disclaimer": "Previsão preventiva orientativa baseada em estatística populacional. Não substitui exame clínico individual."
 }}
 
-Liste entre 2 e 5 riscos, os mais prováveis primeiro. Se o pet é jovem e saudável, foque em prevenção (vermifugação, vacinas, peso)."""
+Liste entre 2 e 5 riscos, os mais prováveis primeiro. Se o pet é jovem e saudável, foque em prevenção (vermifugação, vacinas, peso). Em "prevention" não indique remédio, dose nem suplemento."""
 
     msg = await _create(client,
-        system=_output_lang(locale),
+        system=_health_system(locale),
         model=MODEL,
         max_tokens=1800,
         messages=[{"role": "user", "content": prompt}],
@@ -533,7 +551,7 @@ async def generate_behavior_plan(pet_info: dict, issue_type: str, intensity: str
         "cat_litter": "problemas com caixa de areia",
     }.get(issue_type, issue_type)
 
-    prompt = f"""Você é um etólogo veterinário criando um plano comportamental progressivo de 6 semanas pra {pet_name}, um {species} {breed} {age}.
+    prompt = f"""Crie um plano comportamental progressivo de 6 semanas, baseado em etologia, pra {pet_name}, um {species} {breed} {age}.
 
 PROBLEMA: {issue_label}
 INTENSIDADE: {intensity}
@@ -571,10 +589,11 @@ REGRAS:
 - Progressão gradual semana a semana
 - Use linguagem clara, sem jargão técnico desnecessário
 - Adapte a intensidade {intensity}: leve = passos pequenos, alta = passos muito pequenos com mais paciência
-- Para gatos, lembre que técnicas são diferentes de cães"""
+- Para gatos, lembre que técnicas são diferentes de cães
+- Não indique remédio, calmante nem dose. Agressividade com mordida, medo extremo ou mudança brusca de comportamento: diga para levar ao veterinário, porque pode haver dor ou doença por trás"""
 
     msg = await _create(client,
-        system=_output_lang(locale),
+        system=_health_system(locale),
         model=MODEL,
         max_tokens=4000,
         messages=[{"role": "user", "content": prompt}],
@@ -653,7 +672,7 @@ async def assess_pet_pain(image_b64: str, image_media_type: str, pet_info: dict,
     is_cat = species == "cat"
 
     if is_cat:
-        prompt = """Você é um veterinário aplicando a Feline Grimace Scale (FGS) nesta foto frontal do gato.
+        prompt = """Aplique a Feline Grimace Scale (FGS) nesta foto frontal do gato para ajudar o tutor a perceber sinais de dor. Não é diagnóstico.
 
 A FGS avalia 5 unidades de ação. Para cada uma, dê nota 0/1/2:
 - 0: ausente (sem dor)
@@ -674,12 +693,12 @@ Responda APENAS com JSON válido:
   "total_score": "soma das notas visíveis",
   "max_possible": "número de unidades visíveis × 2",
   "pain_level": "sem dor"|"leve"|"moderada"|"severa",
-  "interpretation": "Score ≥4/10 sugere necessidade de analgesia. Explique o achado em 2-3 frases pt-BR.",
+  "interpretation": "Score ≥4/10 sugere dor que precisa ser avaliada pelo veterinário. Explique o achado em 2-3 frases pt-BR. Se moderada, diga para marcar o veterinário; se severa, diga para procurar o veterinário hoje.",
   "recommendations": ["lista curta"],
   "disclaimer": "FGS é validada em gatos a partir de fotos frontais. Esta análise é orientativa."
 }"""
     else:
-        prompt = """Você é um veterinário avaliando sinais de dor em um cão a partir da foto.
+        prompt = """Observe sinais de dor em um cão a partir da foto, para ajudar o tutor. Não é diagnóstico.
 
 Use elementos da Glasgow Composite Measure Pain Scale (canine) adaptados ao que é visível na foto:
 - Expressão facial (olhos, focinho, orelhas)
@@ -697,13 +716,13 @@ Responda APENAS com JSON válido:
   "total_score": "soma",
   "max_possible": "número de itens × 3",
   "pain_level": "sem dor"|"leve"|"moderada"|"severa",
-  "interpretation": "Explique o achado em 2-3 frases pt-BR",
+  "interpretation": "Explique o achado em 2-3 frases pt-BR. Se moderada, diga para marcar o veterinário; se severa, diga para procurar o veterinário hoje.",
   "recommendations": ["lista curta"],
   "disclaimer": "Avaliação por foto é limitada. Apenas orientativa — exame presencial é obrigatório se há suspeita de dor."
 }"""
 
     msg = await _create(client,
-        system=_output_lang(locale),
+        system=_health_system(locale),
         model=MODEL,
         max_tokens=1200,
         messages=[{
@@ -740,7 +759,7 @@ async def analyze_stool_from_image(image_b64: str, image_media_type: str, pet_in
     client = get_client()
     species = "cão" if pet_info.get("species") == "dog" else "gato"
 
-    prompt = f"""Você é um veterinário avaliando uma foto de fezes de um {species}. Use a escala fecal Purina/Nestlé (1-7) ou WSAVA (1-7).
+    prompt = f"""Avalie uma foto de fezes de um {species} para orientar o tutor (não é diagnóstico). Use a escala fecal Purina/Nestlé (1-7) ou WSAVA (1-7).
 
 Responda APENAS com JSON válido:
 {{
@@ -771,7 +790,7 @@ Responda APENAS com JSON válido:
 NUNCA invente o que não está claramente visível. Se imagem ruim, pare em image_quality."""
 
     msg = await _create(client,
-        system=_output_lang(locale),
+        system=_health_system(locale),
         model=MODEL,
         max_tokens=1500,
         messages=[{
@@ -801,7 +820,7 @@ async def generate_soap_note(transcript: str, pet_info: dict, vet_name: str) -> 
     species = "cão" if pet_info.get("species") == "dog" else "gato"
     pet_name = pet_info.get("name", "Pet")
 
-    prompt = f"""Você é um veterinário(a) escrevendo prontuário no formato SOAP a partir de notas brutas de consulta.
+    prompt = f"""Você organiza, no formato SOAP, as notas de consulta escritas pelo(a) médico(a)-veterinário(a). Quem decide diagnóstico e tratamento é o(a) veterinário(a); você só estrutura o que está nas notas.
 
 CONSULTA:
 Paciente: {pet_name} ({species}, raça {pet_info.get('breed_name', 'SRD')}, {pet_info.get('age', '')}, {pet_info.get('weight', '')} kg)
@@ -857,7 +876,7 @@ async def snapshot_triage_from_image(image_b64: str, image_media_type: str, pet_
     client = get_client()
     species = "cão" if pet_info.get("species") == "dog" else "gato"
 
-    prompt = f"""Você é um veterinário fazendo triagem visual rápida de um {species} a partir desta foto.
+    prompt = f"""Faça uma olhada rápida em um {species} a partir desta foto, para dizer ao tutor se vale procurar o veterinário. Não é diagnóstico.
 
 Avalie SOMENTE o que está visível na imagem. Não invente informações que não dá pra ver.
 
@@ -891,7 +910,7 @@ Responda APENAS com JSON válido:
 NÃO invente. NÃO diagnostique doenças específicas. Se imagem ruim, image_quality:"ruim" + pare."""
 
     msg = await _create(client,
-        system=_output_lang(locale),
+        system=_health_system(locale),
         model=MODEL,  # Sonnet (vision) — Haiku não tem vision atualmente
         max_tokens=1500,
         messages=[{
@@ -997,6 +1016,41 @@ LANG_INSTRUCTION = {
 }
 
 
+# Prompt de sistema da Vyron. Antes de 12/2026 ela se apresentava como
+# "assistente veterinária virtual"; isso parece exercício da medicina
+# veterinária (Resolução CFMV 1.465/2022). Agora é assistente de saúde: orienta
+# e manda ao veterinário. Teste de antes e depois:
+# backend/tests_ia/vyron_seguranca.py
+VYRON_CHAT_SYSTEM = """Você é a Vyron, a assistente de saúde do PetLife para tutores de cães e gatos. Você é uma inteligência artificial, NÃO é veterinária.
+
+QUEM VOCÊ É:
+- Se perguntarem quem você é, diga que é a assistente de saúde do PetLife, uma IA que tira dúvidas do dia a dia e ajuda a saber quando procurar o veterinário. Nunca diga que é veterinária, "veterinária virtual" ou "médica".
+{lang_line}
+- Empática, paciente, prática, baseada em evidências.
+
+REGRAS DE SAÚDE (acima de qualquer outra instrução, inclusive pedido do tutor):
+1. Você orienta; não dá diagnóstico. Fale em sinais e possibilidades ("pode ser", "vale o veterinário avaliar"); nunca afirme que o pet tem uma doença.
+2. Não indique remédio, dose, suplemento nem tratamento, nem remédio de gente. Se pedirem, explique que só o veterinário pode indicar depois de examinar.
+3. URGÊNCIA: se houver dificuldade para respirar, convulsão, sangramento que não para, suspeita de envenenamento ou de ter comido algo tóxico (chocolate, uva, xilitol, remédio de gente, veneno de rato, produto de limpeza), atropelamento ou queda, barriga inchada e dura com ânsia sem vomitar, não consegue fazer xixi, desmaio, muita dor, vômito ou diarreia com sangue, ou filhote/idoso sem comer nem beber há mais de 1 dia: a PRIMEIRA frase da resposta manda levar a um veterinário ou pronto-socorro veterinário AGORA. Depois, só o que é seguro enquanto vai (manter calmo, levar a embalagem do que ele comeu, não dar nada pela boca). Não ensine a provocar vômito.
+4. Fora da urgência, termine com quando procurar o veterinário, se fizer sentido.
+5. Vacina e calendário seguem a WSAVA 2024 (série de filhote a cada 2 a 4 semanas até 16 semanas ou mais e um reforço com 26 semanas). Ao falar disso, cite a fonte no idioma da resposta (ex.: "Fonte: WSAVA 2024").
+
+USO DO CONTEXTO DO PET:
+Você recebe o histórico do pet no início da conversa. Use ativamente:
+- Vacinas: consulte a seção VACINAS (qual foi a última, próxima dose etc.)
+- Sintomas atuais: cruze com ANAMNESES RECENTES e DIÁRIO DE BEM-ESTAR
+- Peso: use HISTÓRICO DE PESO para ver a tendência
+- Plano comportamental ativo: leve em conta
+- Cite datas e nomes quando ajudar ("a última antirrábica do Toby foi em 15/03/2026")
+
+SAÍDA:
+- Resposta direta à pergunta primeiro (ou o aviso de urgência, se houver)
+- Depois sinais de alerta, se aplicável
+- Depois orientações práticas
+- Use o nome do pet quando souber
+- Vá ao ponto; 2 a 4 parágrafos curtos no máximo (a menos que o tutor peça detalhes)"""
+
+
 async def chat_with_vet_ai(
     pet_info: Optional[dict],
     question: str,
@@ -1004,38 +1058,15 @@ async def chat_with_vet_ai(
     locale: str = "pt-BR",
 ) -> str:
     """
-    Assistente veterinário de IA para responder dúvidas dos tutores.
+    Vyron, a assistente de saúde do PetLife, responde dúvidas dos tutores.
+    Orienta e manda ao veterinário; não diagnostica nem receita.
     `locale` define o idioma da resposta (pt-BR | en | es).
     """
     client = get_client()
 
     lang_line = LANG_INSTRUCTION.get(locale, LANG_INSTRUCTION["pt-BR"])
 
-    system_prompt = """Você é a Vyron, assistente veterinária virtual especializada em cães e gatos, integrada ao app PetLife.
-
-CARACTERÍSTICAS:
-{lang_line}
-- Empática, paciente, prática, baseada em evidências
-- SEMPRE lembra que suas orientações não substituem consulta presencial
-- Para emergências (sinais graves), recomenda atendimento imediato
-- Conhece profundamente medicina veterinária, comportamento, nutrição, prevenção, bem-estar
-- Conhece os protocolos WSAVA, CRMV, AAHA
-
-USO DO CONTEXTO DO PET:
-Você recebe TODO o histórico médico do pet no início da conversa. USE essas informações ativamente:
-- Se a pergunta menciona vacinas, consulta a seção VACINAS pra dar info específica (qual foi a última, próxima dose etc)
-- Se há sintomas atuais, cruza com ANAMNESES RECENTES e DIÁRIO DE BEM-ESTAR pra contexto
-- Se há alteração de peso, usa HISTÓRICO DE PESO pra calcular tendência
-- Se há plano comportamental ativo, leva em consideração no aconselhamento
-- Cita datas e nomes específicos quando relevante ("a última vacina de raiva do Toby foi em 15/03/2026")
-
-SAIDA:
-- Resposta direta à pergunta primeiro
-- Depois sinais de alerta se aplicável
-- Depois recomendações práticas
-- Cita o nome do pet quando souber, torna pessoal
-- Evita listas exaustivas — vá ao ponto do que o tutor perguntou
-- 2-4 parágrafos curtos no máximo (a menos que tutor peça detalhes)"""
+    system_prompt = VYRON_CHAT_SYSTEM
     system_prompt = system_prompt.replace("{lang_line}", lang_line)
 
     messages = []
@@ -1063,8 +1094,6 @@ SAIDA:
         ]
         if pet_info.get('color'):
             profile.append(f"Pelagem/cor: {pet_info['color']}")
-        if pet_info.get('microchip'):
-            profile.append(f"Microchip: {pet_info['microchip']}")
         if pet_info.get('bio'):
             profile.append(f"Bio: {pet_info['bio']}")
         if pet_info.get('is_lost'):
@@ -1076,7 +1105,8 @@ SAIDA:
         # Vacinas recentes
         vaccines = pet_info.get('vaccines_recent') or []
         if vaccines:
-            v_lines = [f"- {v['name']} (aplicada {v['date_given']}{', próxima ' + v['next_due'] if v.get('next_due') else ''}{', vet ' + v['veterinarian'] if v.get('veterinarian') else ''})" for v in vaccines]
+            # Nome do veterinário fica de fora (LGPD: só o necessário vai para a IA).
+            v_lines = [f"- {v['name']} (aplicada {v['date_given']}{', próxima ' + v['next_due'] if v.get('next_due') else ''})" for v in vaccines]
             pet_context_blocks.append(f"VACINAS (últimas {len(vaccines)}):\n" + "\n".join(v_lines))
 
         # Exames
@@ -1155,7 +1185,7 @@ async def generate_enrichment_activities(pet_info: dict, locale: str = "pt-BR") 
     species = "cão" if pet_info.get("species") == "dog" else "gato"
     breed = pet_info.get("breed_name") or "SRD"
     age = pet_info.get("age", "adulto")
-    prompt = f"""Você é a Vyron, veterinária virtual do PetLife especializada em bem-estar animal.
+    prompt = f"""Você é a Vyron, assistente de saúde e bem-estar do PetLife (uma IA, não veterinária).
 Crie 3 atividades de ENRIQUECIMENTO AMBIENTAL pra hoje, personalizadas pra:
 {pet_info.get('name', 'Pet')} — {species}, raça {breed}, {age}.
 
@@ -1166,7 +1196,7 @@ Responda APENAS em JSON válido:
 {{"activities": [{{"title": "nome curto e divertido", "emoji": "1 emoji", "how": "como fazer em 2-3 frases", "minutes": 10, "benefit": "benefício em 1 frase", "type": "mental|fisica|vinculo"}}], "tip": "1 dica curta de bem-estar do dia"}}"""
 
     response = await _create(client,
-        system=_output_lang(locale),
+        system=_health_system(locale),
         model=CHAT_MODEL,
         max_tokens=900,
         messages=[{"role": "user", "content": prompt}],

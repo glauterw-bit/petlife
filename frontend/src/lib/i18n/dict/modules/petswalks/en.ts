@@ -221,6 +221,7 @@ export const dict: Dict = {
   'pw.pet.months': '{count} months',
   'pw.pet.basedOn': 'General suggestions · not a substitute for your vet',
   'pw.pet.suggestionsDisclaimer': 'These suggestions are guidance only and do not replace a veterinary consultation.',
+  'pw.pet.source': 'Source: {source}',
   'pw.pet.vaccines': 'Vaccines',
   'pw.pet.exams': 'Exams',
   'pw.pet.noExams': 'No exams logged.',

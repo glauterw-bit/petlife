@@ -250,6 +250,8 @@ export const breeds = {
         description: string
         category: string
         urgency: 'baixa' | 'media' | 'alta'
+        /** Fonte da recomendação, já no idioma do aparelho (ex.: "WSAVA 2024"). */
+        source_label?: string
       }>
     }>(res)
   },

@@ -254,7 +254,8 @@ async def public_wrapped(request: Request, pet_key: str, year: Optional[int] = N
 @limiter.limit("60/minute")
 async def public_vaccination_card(request: Request, pet_key: str):
     from database import AsyncSessionLocal
-    from models import Pet, User as UserModel
+    from models import Pet, PetProtection, User as UserModel
+    from sqlalchemy import select
     from sqlalchemy.orm import selectinload
     from datetime import datetime
 
@@ -264,6 +265,22 @@ async def public_vaccination_card(request: Request, pet_key: str):
         if not pet:
             from fastapi import HTTPException
             raise HTTPException(status_code=404, detail="Pet não encontrado")
+
+        # Vermífugo e antipulgas: só a aplicação mais recente de cada um, com as
+        # duas datas. Sem produto nem observação (dado mínimo no link público).
+        prot_rows = (await db.execute(
+            select(PetProtection)
+            .where(PetProtection.pet_id == pet.id)
+            .order_by(PetProtection.applied_at.desc())
+        )).scalars().all()
+        protections: dict[str, dict] = {}
+        for pr in prot_rows:
+            if pr.kind in ("vermifugo", "antipulgas") and pr.kind not in protections:
+                protections[pr.kind] = {
+                    "kind": pr.kind,
+                    "applied_at": pr.applied_at.date().isoformat(),
+                    "next_due": pr.next_due.date().isoformat(),
+                }
 
         vaccines_sorted = sorted(pet.vaccines, key=lambda v: v.date_given, reverse=True)
 
@@ -298,6 +315,7 @@ async def public_vaccination_card(request: Request, pet_key: str):
                 }
                 for v in vaccines_sorted
             ],
+            "protections": list(protections.values()),
             "generated_at": datetime.utcnow().isoformat(),
         }
 

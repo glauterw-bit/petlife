@@ -27,10 +27,10 @@ export const TUTOR_PREFIXES = [
 ]
 
 /**
- * Raízes das 4 abas da barra inferior (mesma lista do BottomNav). Trocar
- * entre elas é troca de aba (só fade); o resto é tela empilhada (deslize).
+ * Raízes das abas da barra inferior (mesma lista do BottomNav; a aba Carteirinha
+ * é por pet e fica de fora). Trocar entre elas é troca de aba (só fade); o resto é tela empilhada (deslize).
  */
-export const TAB_ROOTS = ['/dashboard', '/pets', '/walks', '/health/vaccines'] as const
+export const TAB_ROOTS = ['/dashboard', '/pets', '/health/vaccines'] as const
 
 /** True quando a rota é exatamente uma raiz de aba. */
 export function isTabRoot(pathname: string): boolean {

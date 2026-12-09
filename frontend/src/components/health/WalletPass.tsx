@@ -152,7 +152,7 @@ function RabiesSeal({ info }: { info: RabiesInfo }) {
       text = t('wallet.rabiesValid', { date: formatDate(due) })
       badge =
         info.kind === 'soon' ? (
-          <PassPill state="soon">{t('wallet.stSoon')}</PassPill>
+          <PassPill state="soon">{due ? careStateLabel(t, 'soon', daysUntil(due)) : t('wallet.stSoon')}</PassPill>
         ) : (
           <PassPill state="ok">{t('wallet.stValid')}</PassPill>
         )

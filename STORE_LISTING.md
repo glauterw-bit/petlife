@@ -28,7 +28,7 @@ O PetLife organiza toda a vida saudável do seu pet num só lugar e usa intelig�
 
 • Carteirinha digital de vacinação — todos os reforços salvos com lembretes automáticos quando a próxima dose se aproxima. Compartilhe pelo WhatsApp com o veterinário num clique.
 
-• Vyron IA — converse com a assistente veterinária virtual em português 24h por dia. Tira dúvidas sobre alimentação, comportamento, sintomas e cuidados. Lembrando: orientação não substitui consulta presencial.
+• Vyron IA — converse com a assistente de saúde em português 24h por dia. Tira dúvidas sobre alimentação, comportamento, sintomas e cuidados. Lembrando: orientação não substitui consulta presencial.
 
 • Identificação de raça por foto — não sabe a raça do seu vira-lata? Tira uma foto e a IA Vyron sugere as 3 opções mais prováveis com nível de confiança.
 
