@@ -255,15 +255,50 @@ export function ageInWeeks(birth_date?: string | null): number | null {
 /**
  * Prazo padrão da próxima dose ao registrar uma vacina.
  *
- * WSAVA 2024 (Guidelines for the Vaccination of Dogs and Cats): a série de
- * filhote é repetida a cada 2 a 4 semanas até 16 semanas de idade ou mais.
- * Por isso, abaixo de 16 semanas sugerimos 21 dias; depois, 365 dias (o
- * tutor/vet pode ajustar — é sugestão, não prescrição).
+ * WSAVA 2024 (Guidelines for the Vaccination of Dogs and Cats; Squires et al.
+ * 2024, doi 10.1111/jsap.13718): a série de filhote é repetida a cada 2 a 4
+ * semanas até 16 semanas de idade ou mais, e a vacina polivalente (V8/V10 no
+ * cão, V3/V4/V5 no gato) precisa de mais uma dose aos 26 semanas (cerca de 6
+ * meses) de idade, antes de entrar no reforço anual. Por isso:
+ *   - menos de 16 semanas: 21 dias;
+ *   - polivalente dada antes de 26 semanas: a data em que o pet completa 26
+ *     semanas (mínimo de 7 dias); se essa data já passou em relação a hoje,
+ *     hoje + 7 dias (`late`), nunca uma data no passado;
+ *   - depois: 365 dias.
+ * A antirrábica não tem a dose das 26 semanas: passe `multi: false`. É
+ * sugestão, não prescrição (o tutor/vet pode ajustar).
+ *
+ * `given` é a data em que a dose foi dada (padrão: hoje). Sem data de
+ * nascimento não há como saber a idade, e vale 365 dias.
  */
-export function vaccineNextDueDays(birth_date?: string | null): { days: number; puppy: boolean } {
-  const w = ageInWeeks(birth_date)
-  if (w != null && w < 16) return { days: 21, puppy: true }
-  return { days: 365, puppy: false }
+export function vaccineNextDueDays(
+  birth_date?: string | null,
+  given?: string | null,
+  multi = true,
+): { days: number; puppy: boolean; week26: boolean; late: boolean } {
+  let ageDays: number | null = null
+  let sinceGiven = 0 // dias entre a dose e hoje
+  if (birth_date) {
+    const b = parseDay(birth_date).getTime()
+    const g = (given ? parseDay(given) : today()).getTime()
+    if (Number.isFinite(b) && Number.isFinite(g)) {
+      const d = Math.round((g - b) / 86_400_000)
+      if (d >= 0) {
+        ageDays = d
+        sinceGiven = Math.round((today().getTime() - g) / 86_400_000)
+      }
+    }
+  }
+  if (ageDays == null) return { days: 365, puppy: false, week26: false, late: false }
+  if (ageDays < 16 * 7) return { days: 21, puppy: true, week26: false, late: false }
+  if (multi && ageDays < 26 * 7) {
+    const days = 26 * 7 - ageDays
+    // Dose antiga (digitada depois do fato): se as 26 semanas já passaram, não cria
+    // lembrete no passado; marca para daqui a 7 dias e pede para confirmar com o vet.
+    if (days < sinceGiven) return { days: sinceGiven + 7, puppy: false, week26: true, late: true }
+    return { days: Math.max(7, days), puppy: false, week26: true, late: false }
+  }
+  return { days: 365, puppy: false, week26: false, late: false }
 }
 
 // ── Sugestões coerentes com o estado real ──────────────────────────────────

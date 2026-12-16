@@ -22,7 +22,7 @@ import { Sheet } from '@/components/ui/Sheet'
 import { Button } from '@/components/ui/Button'
 import { haptic } from '@/lib/feedback'
 import { track } from '@/lib/track'
-import { trackHappyMoment } from '@/lib/review'
+import { trackCardSent } from '@/lib/review'
 import { dur, easeOut, spring, usePrefersReducedMotion } from '@/lib/motion'
 import { cn } from '@/lib/utils'
 import { markCardSent, withCardTracking } from '@/lib/cardLink'
@@ -148,6 +148,7 @@ export function SendToSheet({
   function done(channel: 'whatsapp' | 'share' | 'pdf') {
     if (!dest) return
     haptic('saved')
+    trackCardSent(channel)
     markCardSent()
     onSent?.(dest, channel)
     onClose()
@@ -157,7 +158,6 @@ export function SendToSheet({
     if (!dest) return
     window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, '_blank')
     track(dest === 'other' ? 'carteirinha_whatsapp' : `carteirinha_send_${dest}`)
-    trackHappyMoment('carteirinha_whatsapp')
     done('whatsapp')
   }
 
@@ -166,7 +166,6 @@ export function SendToSheet({
     try {
       await navigator.share({ title: t('h.card.shareTitle', { name: petName }), text: message, url })
       track('carteirinha_share')
-      trackHappyMoment('carteirinha_share')
       done('share')
     } catch {
       /* cancelado pelo usuário */

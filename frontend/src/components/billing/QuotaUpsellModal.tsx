@@ -12,6 +12,7 @@ import { Sheet } from '@/components/ui/Sheet'
 import { Button } from '@/components/ui/Button'
 import { hapticWarning } from '@/lib/feedback'
 import { track } from '@/lib/track'
+import { billing, trialAvailable } from '@/lib/api'
 import { useT } from '@/contexts/LocaleContext'
 
 export function QuotaUpsellModal() {
@@ -19,12 +20,16 @@ export function QuotaUpsellModal() {
   const t = useT()
   const [message, setMessage] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
+  // Na dúvida não promete o teste: só mostra "7 dias grátis" depois de o servidor confirmar o direito.
+  const [trial, setTrial] = useState(false)
 
   useEffect(() => {
     const onQuota = (e: Event) => {
       const detail = (e as CustomEvent<{ message?: string }>).detail
       setMessage(detail?.message || t('ac.quota.defaultMsg'))
       setOpen(true)
+      setTrial(false)
+      billing.me().then(me => setTrial(trialAvailable(me))).catch(() => {})
       track('paywall_shown')
       void hapticWarning()
     }
@@ -43,7 +48,7 @@ export function QuotaUpsellModal() {
       footer={
         <div className="space-y-2">
           <Button size="lg" fullWidth leftIcon={Crown} onClick={() => { close(); router.push('/plans') }}>
-            {t('ac.quota.cta')}
+            {t(trial ? 'ac.quota.ctaTrial' : 'ac.quota.cta')}
           </Button>
           <Button variant="ghost" fullWidth onClick={close}>
             {t('ac.quota.later')}

@@ -3,7 +3,7 @@
 Estratégia (decidida com o tutor):
   - Cobrança: Apple IAP only (iOS). Asaas/web pode ser adicionado depois.
   - 3 tiers: free / plus (PetLife+) / pro (PetLife Pro).
-  - Trial de 7 dias nos planos mensais (configurado como introductory offer na ASC).
+  - Trial de 7 dias nos planos mensais e anuais (configurado como introductory offer na ASC).
 
 Quotas que importam (as features de IA são as caras — chamadas Claude):
   - pets:        nº de pets cadastrados (limite "ao vivo", não mensal)
@@ -59,7 +59,7 @@ PRODUCTS: list[dict] = [
         "name": "PetLife+ Anual",
         "price_brl": 149.00,
         "cadence": "annual",
-        "has_trial": False,
+        "has_trial": True,   # 7 dias grátis (introductory offer ONE_WEEK na ASC)
     },
     {
         "sku": "pro_monthly",
@@ -77,7 +77,7 @@ PRODUCTS: list[dict] = [
         "name": "PetLife Pro Anual",
         "price_brl": 299.00,
         "cadence": "annual",
-        "has_trial": False,
+        "has_trial": True,   # 7 dias grátis (introductory offer ONE_WEEK na ASC)
     },
 ]
 

@@ -2181,12 +2181,23 @@ export interface BillingMe {
   premium_expires_at: string | null
   is_premium: boolean
   trial_used: boolean
+  had_subscription?: boolean
   usage: {
     tier: PlanTier
     month: string
     limits: { pets: number; ai_chat: number; ai_analysis: number }
     used: { pets: number; ai_chat: number; ai_analysis: number }
   }
+}
+
+/**
+ * O teste grátis vale uma vez por pessoa (os 4 planos estão no mesmo grupo da
+ * App Store). Só promete quando o servidor confirma que a pessoa nunca assinou:
+ * sem resposta, assinante atual ou com histórico de assinatura/teste = não.
+ */
+export function trialAvailable(me: BillingMe | null | undefined): boolean {
+  if (!me) return false
+  return !me.is_premium && !me.trial_used && !me.premium_expires_at && me.had_subscription === false
 }
 
 // ── Types ─────────────────────────────────────────────

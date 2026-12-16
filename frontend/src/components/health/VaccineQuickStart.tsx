@@ -6,7 +6,7 @@ import { SharePetModal } from '@/components/innovations/SharePetModal'
 import { SendToSheet } from '@/components/health/SendToSheet'
 import { vaccines as vaccinesApi, reminders as remindersApi, petExport, type Vaccine } from '@/lib/api'
 import { haptic } from '@/lib/feedback'
-import { trackHappyMoment } from '@/lib/review'
+import { trackCardSent, trackHappyMoment } from '@/lib/review'
 import { track } from '@/lib/track'
 import { markCardSent } from '@/lib/cardLink'
 import { useT } from '@/contexts/LocaleContext'
@@ -69,6 +69,8 @@ export function VaccineQuickStart({ pet, onCreated, onClose, onPhoto, onDone }: 
   // Nome gravado na vacina no idioma do aparelho; normalizeVaccineName + RABIES
   // (lib/care) reconhecem a antirrábica em pt/en/es.
   const names = [t(pet.species === 'cat' ? 'h2.qs.poli.cat' : 'h2.qs.poli.dog'), t('h2.qs.rabies')]
+  // Série de filhote (até 16 semanas) só vale para a polivalente; a data da dose
+  // define a idade na hora da vacina e, portanto, a dose das 26 semanas.
   const series = vaccineNextDueDays(pet.birth_date)
   const weeks = ageInWeeks(pet.birth_date)
   const [rows, setRows] = useState<RowState[]>([{ ...EMPTY_ROW }, { ...EMPTY_ROW }])
@@ -91,7 +93,7 @@ export function VaccineQuickStart({ pet, onCreated, onClose, onPhoto, onDone }: 
   const anyAnswered = rows.some(r => (r.date && !r.unknown) || r.unknown)
   const allUnknown = rows.every(r => r.unknown)
   /** Intervalo da próxima dose por linha: série de filhote só na polivalente. */
-  const nextDays = (i: number) => (i === 0 ? series.days : 365)
+  const nextDays = (i: number) => (i === 0 ? vaccineNextDueDays(pet.birth_date, rows[0].date || null, true).days : 365)
 
   /** Lembretes das linhas "Não sei" — tarefa concreta em vez de beco sem saída. */
   async function createUnknownReminders() {
@@ -180,6 +182,7 @@ export function VaccineQuickStart({ pet, onCreated, onClose, onPhoto, onDone }: 
     setSharing(true)
     try {
       await petExport.sharePdf(pet.id, pet.name)
+      trackCardSent('pdf')
       trackHappyMoment('pdf_export')
       markCardSent()
     } catch {} finally {
@@ -345,6 +348,13 @@ export function VaccineQuickStart({ pet, onCreated, onClose, onPhoto, onDone }: 
                   )
                 })}
               </div>
+            )}
+
+            {i === 0 && rows[0].date && !rows[0].unknown && vaccineNextDueDays(pet.birth_date, rows[0].date).week26 && (
+              <p className="mt-2 flex gap-2 text-[13px] leading-snug text-surface-700 dark:text-surface-200 bg-surface-50 dark:bg-surface-800/70 rounded-xl p-3 animate-fade-in">
+                <Info className="w-4 h-4 mt-0.5 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden />
+                <span>{t(vaccineNextDueDays(pet.birth_date, rows[0].date).late ? 'h2.qs.week26Late' : 'h2.qs.week26', { name: pet.name })}</span>
+              </p>
             )}
 
             {series.puppy && rows[i].date && !rows[i].unknown && (

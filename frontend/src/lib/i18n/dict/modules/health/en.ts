@@ -52,6 +52,8 @@ export const dict: Dict = {
   'h2.qs.poli.cat': 'FVRCP (core vaccine)',
   'h2.qs.rabies': 'Rabies',
   'h2.qs.puppy': '{name} is {n} weeks old. Puppies and kittens get their vaccines as a series: we suggest the next dose in 3 weeks. Adjust it if your vet recommends another date.',
+  'h2.qs.week26': '{name} is not 6 months old yet. The core vaccine needs an extra dose at 26 weeks of age, so we suggest the next dose for that date (WSAVA 2024). Adjust it if your vet recommends another.',
+  'h2.qs.week26Late': '{name}\'s 6-month dose may already be overdue: check with your vet (WSAVA 2024). We set the reminder for 7 days from now.',
   'h2.qs.puppyRabies': "We suggest {name}'s rabies booster in 1 year. Confirm the date with your vet: for young pets it may be different.",
   'h2.qs.unknownAria': 'About {vaccine}',
   'h2.qs.unknownCheck': "I'll check the card",

@@ -60,6 +60,9 @@ async def my_subscription(
         ),
         "is_premium": tier != "free",
         "trial_used": current_user.trial_used,
+        # Já teve assinatura na Apple (o aviso de fim apaga a data, não isto):
+        # o teste grátis vale uma vez por grupo, então não pode ser prometido.
+        "had_subscription": bool(getattr(current_user, "apple_original_transaction_id", None)),
         "usage": snap,
     }
 

@@ -52,6 +52,8 @@ export const dict: Dict = {
   'h2.qs.poli.cat': 'Triple felina',
   'h2.qs.rabies': 'Antirrábica',
   'h2.qs.puppy': '{name} tiene {n} semanas. Los cachorros reciben las vacunas en serie: sugerimos la próxima dosis en 3 semanas. Ajústala si el veterinario indica otra fecha.',
+  'h2.qs.week26': '{name} aún no cumplió 6 meses. La vacuna polivalente lleva una dosis extra a las 26 semanas de edad, así que sugerimos la próxima dosis para esa fecha (WSAVA 2024). Ajústala si el veterinario indica otra.',
+  'h2.qs.week26Late': 'La dosis de los 6 meses de {name} puede que ya haya pasado: confírmalo con el veterinario (WSAVA 2024). Dejamos el recordatorio para dentro de 7 días.',
   'h2.qs.puppyRabies': 'Sugerimos el refuerzo de la antirrábica de {name} en 1 año. Confirma la fecha con el veterinario: en cachorros puede ser distinta.',
   'h2.qs.unknownAria': 'Sobre la {vaccine}',
   'h2.qs.unknownCheck': 'Lo veré en la cartilla',

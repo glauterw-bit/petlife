@@ -16,7 +16,7 @@ import { spring } from '@/lib/motion'
 import { cn, localeTag } from '@/lib/utils'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { useToast } from '@/components/ui/ToastContext'
-import { billing, type BillingCatalog, type BillingMe, type PlanTier } from '@/lib/api'
+import { billing, trialAvailable, type BillingCatalog, type BillingMe, type PlanTier } from '@/lib/api'
 import { APPLE_PRODUCT_IDS, initIap, purchaseProduct, restorePurchases } from '@/lib/iap'
 import { track } from '@/lib/track'
 import { ReferralCard } from '@/components/growth/ReferralCard'
@@ -233,9 +233,9 @@ export default function PlansPage() {
 
   const usage = me?.usage
   const tiers: PlanTier[] = ['free', 'plus', 'pro']
-  const monthlyTrial = !!catalog?.products.some(p => p.cadence === 'monthly' && p.has_trial)
+  const anyTrial = !!catalog?.products.some(p => p.has_trial) && trialAvailable(me)
   // O teste grátis é uma oferta da App Store: no checkout web não existe.
-  const showTrial = cadence === 'monthly' && monthlyTrial && (canBuy || plat === 'ios')
+  const showTrial = anyTrial && (canBuy || plat === 'ios')
   const webProduct = catalog?.products.find(p => p.sku === webSku)
   // Na web o checkout é em reais (Asaas). Para quem usa o app em inglês ou
   // espanhol, avisar a moeda evita a surpresa no pagamento.
@@ -307,17 +307,22 @@ export default function PlansPage() {
               { value: 'annual', label: t('ac.plans.annual') },
             ]}
           />
-          <div className="h-8 mt-2 flex justify-center items-center" aria-live="polite">
+          <div className="min-h-8 mt-2 flex justify-center items-center" aria-live="polite">
             <AnimatePresence mode="wait" initial={false}>
-              {cadence === 'monthly' && showTrial ? (
-                <m.span key="trial" className="chip chip-success" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={spring.snappy}>
-                  <Gift className="w-3.5 h-3.5" aria-hidden />
-                  {t('acct.plans.trialMonthly')}
-                </m.span>
-              ) : cadence === 'annual' ? (
-                <m.span key="annual" className="chip chip-success" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={spring.snappy}>
-                  <Check className="w-3.5 h-3.5" aria-hidden />
-                  {t('acct.plans.annualChip')}
+              {showTrial || cadence === 'annual' ? (
+                <m.span key={`chips-${cadence}-${showTrial}`} className="flex flex-wrap justify-center gap-1.5" initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={spring.snappy}>
+                  {showTrial && (
+                    <span className="chip chip-success">
+                      <Gift className="w-3.5 h-3.5" aria-hidden />
+                      {t('acct.plans.trialChip')}
+                    </span>
+                  )}
+                  {cadence === 'annual' && (
+                    <span className="chip chip-success">
+                      <Check className="w-3.5 h-3.5" aria-hidden />
+                      {t('acct.plans.annualChip')}
+                    </span>
+                  )}
                 </m.span>
               ) : null}
             </AnimatePresence>
@@ -381,9 +386,9 @@ export default function PlansPage() {
                               {t('ac.plans.annualEquiv', { v: priceOf(product).perMonthOfYear ?? '' })}
                             </p>
                           )}
-                          {product.has_trial && canBuy && (
+                          {product.has_trial && canBuy && trialAvailable(me) && (
                             <p className="text-[12px] text-surface-500 dark:text-surface-400 mt-1 leading-snug">
-                              {t('ac.plans.trialNote', { price: priceOf(product).full })}
+                              {t(cadence === 'annual' ? 'ac.plans.trialNoteYear' : 'ac.plans.trialNote', { price: priceOf(product).full })}
                             </p>
                           )}
                         </>
@@ -414,7 +419,7 @@ export default function PlansPage() {
                         onClick={() => handleSubscribe(tier)}
                         loading={busySku === product?.sku}
                       >
-                        {!canBuy && plat === 'web' && catalog?.web_checkout ? t('ac.plans.webCta') : product?.has_trial && canBuy ? t('ac.plans.startTrial') : t('ac.plans.subscribe')}
+                        {!canBuy && plat === 'web' && catalog?.web_checkout ? t('ac.plans.webCta') : product?.has_trial && canBuy && trialAvailable(me) ? t('ac.plans.startTrial') : t('ac.plans.subscribe')}
                       </Button>
                     )}
                   </div>

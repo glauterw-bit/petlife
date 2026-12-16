@@ -10,6 +10,8 @@
  * Web: no-op.
  */
 
+import { cardSentBefore } from '@/lib/cardLink'
+
 const KEY = 'petlife_review_v1'
 const MIN_HAPPY_EVENTS = 3
 // A própria Apple recomenda "at least a week or two between requests". Com 90
@@ -126,17 +128,65 @@ export function trackHappyMoment(source: string): void {
   const needed = STRONG_MOMENTS.has(source) ? 2 : MIN_HAPPY_EVENTS
 
   if (s.happy >= needed && cooldownOk) {
-    s.happy = 0
-    s.lastAskedAt = Date.now()
     save(s)
-    // pequeno delay pra não atropelar a animação de sucesso da tela
-    setTimeout(() => {
-      void ask()
-      void import('@/lib/track').then(m => { m.track('rate_prompt_native', { meta: source }); m.track('review_prompt_called', { meta: source }) }).catch(() => {})
-    }, 1200)
+    schedule(source)
     return
   }
   save(s)
+}
+
+let pending = false
+
+/**
+ * Chama a janela nativa depois de um respiro, só com o app em primeiro plano
+ * (oculto, espera voltar). O horário do pedido só é gravado quando a chamada
+ * de fato acontece, para um pedido que não saiu não travar o intervalo.
+ */
+function schedule(source: string, delayMs = 1200) {
+  if (pending) return
+  pending = true
+  const fire = () => {
+    pending = false
+    const s = load()
+    s.happy = 0
+    s.lastAskedAt = Date.now()
+    save(s)
+    void ask()
+    void import('@/lib/track').then(m => { m.track('rate_prompt_native', { meta: source }); m.track('review_prompt_called', { meta: source }) }).catch(() => {})
+  }
+  // pequeno delay pra não atropelar a animação de sucesso da tela
+  setTimeout(() => {
+    if (document.visibilityState === 'visible') { fire(); return }
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      document.removeEventListener('visibilitychange', onVisible)
+      setTimeout(fire, 800)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+  }, delayMs)
+}
+
+/**
+ * Carteirinha enviada com sucesso (link no WhatsApp, compartilhar ou PDF): é o
+ * momento em que o app entregou o que promete, então é o melhor para pedir a
+ * nota. No 1º envio pede a avaliação nativa, respeitando o intervalo mínimo
+ * entre pedidos (a Apple ainda limita a 3 por ano). Os envios seguintes contam
+ * como momento feliz comum. Chamar ANTES de markCardSent(), que grava o 1º envio,
+ * e só depois que a folha de envio fechou: nunca no meio de um fluxo.
+ */
+export function trackCardSent(channel: 'whatsapp' | 'share' | 'pdf'): void {
+  if (!isNative() || isAndroid()) return
+  const source = `carteirinha_enviada_${channel}`
+  if (!cardSentBefore()) {
+    const s = load()
+    const cooldownOk = !s.lastAskedAt || Date.now() - s.lastAskedAt > COOLDOWN_DAYS * 24 * 60 * 60 * 1000
+    if (cooldownOk) {
+      // respiro maior: a folha de envio fecha e o app do WhatsApp/compartilhar volta primeiro
+      schedule(source, 2000)
+      return
+    }
+  }
+  if (channel !== 'pdf') trackHappyMoment(`carteirinha_${channel === 'share' ? 'share' : 'whatsapp'}`)
 }
 
 /** Quando foi o último pedido de nota neste aparelho (0 = nunca). */
