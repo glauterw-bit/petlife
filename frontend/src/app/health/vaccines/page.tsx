@@ -28,7 +28,7 @@ import { track } from '@/lib/track'
 import { useT } from '@/contexts/LocaleContext'
 import { trackHappyMoment } from '@/lib/review'
 import { useCached, invalidate } from '@/lib/cache'
-import { latestDoses, normalizeVaccineName, vaccineState } from '@/lib/care'
+import { isMultiVaccine, latestDoses, normalizeVaccineName, vaccineNextDueDays, vaccineState } from '@/lib/care'
 import { celebrate, haptic } from '@/lib/feedback'
 import { getPushPermission } from '@/lib/push'
 import { spring, usePrefersReducedMotion } from '@/lib/motion'
@@ -97,10 +97,23 @@ function isAnnual(name: string): boolean {
 }
 
 /**
- * Próxima dose sugerida: repete o intervalo que o próprio tutor registrou na
- * dose anterior; sem isso, 1 ano para as vacinas anuais conhecidas.
+ * Próxima dose sugerida.
+ * - Polivalente de filhote: próxima dose da série (até 16 semanas) ou o reforço
+ *   das 26 semanas (WSAVA 2024), igual ao cadastro rápido da primeira vacina.
+ * - Senão, repete o intervalo que o próprio tutor registrou na dose anterior.
+ * - Sem isso, 1 ano para as vacinas anuais conhecidas.
  */
-function suggestNextDue(name: string, given: string, previous?: Vaccine): string {
+function suggestNextDue(name: string, given: string, previous?: Vaccine, birthDate?: string | null): string {
+  if (birthDate && given && isMultiVaccine(name)) {
+    const r = vaccineNextDueDays(birthDate, given, true)
+    if (r.puppy || r.week26) {
+      const next = addDays(given, r.days)
+      // Dose de série já passada (carteirinha copiada depois): sem lembrete no
+      // passado, senão o pet aparece com vacina atrasada que não existe.
+      if (r.puppy && next < localDay()) return ''
+      return next
+    }
+  }
   if (previous?.next_due && previous.date_given) {
     const a = new Date(previous.date_given.slice(0, 10) + 'T12:00:00').getTime()
     const b = new Date(previous.next_due.slice(0, 10) + 'T12:00:00').getTime()
@@ -231,7 +244,7 @@ function VaccinesPageInner() {
             v => String(v.pet_id) === pet_id && normalizeVaccineName(v.name) === normalizeVaccineName(name),
           )
         : undefined
-      setForm({ ...EMPTY_FORM, pet_id, name, date_given: today, next_due: name ? suggestNextDue(name, today, previous) : '' })
+      setForm({ ...EMPTY_FORM, pet_id, name, date_given: today, next_due: name ? suggestNextDue(name, today, previous, petList.find(p => String(p.id) === pet_id)?.birth_date) : '' })
       setMode(opts.mode ?? (name ? 'manual' : 'choose'))
       setScanned(null)
       setInclude([])
@@ -241,7 +254,7 @@ function VaccinesPageInner() {
       setSavedLabel(null)
       setSheetOpen(true)
     },
-    [defaultPetId, vaccineList],
+    [defaultPetId, vaccineList, petList],
   )
 
   // Contrato de URL — processado uma vez por combinação de parâmetros
@@ -466,7 +479,12 @@ function VaccinesPageInner() {
               type="button"
               role="radio"
               aria-checked={active}
-              onClick={() => setForm(f => ({ ...f, pet_id: String(p.id) }))}
+              onClick={() => setForm(f => {
+                // Se a próxima dose ainda é a sugerida para o pet anterior, recalcula para este.
+                const oldBirth = petList.find(x => String(x.id) === String(f.pet_id))?.birth_date
+                const follow = !!f.name && f.next_due === suggestNextDue(f.name, f.date_given, undefined, oldBirth)
+                return { ...f, pet_id: String(p.id), next_due: follow ? suggestNextDue(f.name, f.date_given, undefined, p.birth_date) : f.next_due }
+              })}
               className={cn(
                 'pressable min-h-[44px] inline-flex items-center gap-2 rounded-full pl-1.5 pr-4 border text-sm font-semibold transition-colors',
                 active
@@ -796,7 +814,7 @@ function VaccinesPageInner() {
                             onClick={() => setForm(f => ({
                               ...f,
                               name: v.name,
-                              next_due: v.annual ? plusOneYear(f.date_given) : f.next_due,
+                              next_due: v.annual ? suggestNextDue(v.name, f.date_given, undefined, selectedPet?.birth_date) : f.next_due,
                             }))}
                             className={cn(
                               'pressable min-h-[44px] text-sm font-medium px-3.5 rounded-xl border transition-colors',
@@ -822,11 +840,25 @@ function VaccinesPageInner() {
                     <label htmlFor="vf-given" className={vaccineLabelCls}>
                       {mode === 'memory' ? t('h.scan.approxDate') : t('h.vaccines.fApplied')}
                     </label>
-                    <input id="vf-given" required type="date" max={localDay()} value={form.date_given} onChange={set('date_given')} className={vaccineInputCls} />
+                    <input id="vf-given" required type="date" max={localDay()} value={form.date_given} onChange={e => {
+                      const d = e.target.value
+                      const birth = selectedPet?.birth_date
+                      // Se a próxima dose ainda é a que o app sugeriu, acompanha a nova data.
+                      setForm(f => {
+                        const was = f.name ? suggestNextDue(f.name, f.date_given, undefined, birth) : ''
+                        const follow = !!f.name && f.next_due === was
+                        return { ...f, date_given: d, next_due: follow ? suggestNextDue(f.name, d, undefined, birth) : f.next_due }
+                      })
+                    }} className={vaccineInputCls} />
                   </div>
                   <div>
                     <label htmlFor="vf-next" className={vaccineLabelCls}>{t('h.vaccines.fNextDose')}</label>
                     <input id="vf-next" type="date" value={form.next_due} onChange={set('next_due')} className={vaccineInputCls} />
+                    {selectedPet?.birth_date && form.date_given && isMultiVaccine(form.name)
+                      && vaccineNextDueDays(selectedPet.birth_date, form.date_given, true).late
+                      && form.next_due === suggestNextDue(form.name, form.date_given, undefined, selectedPet.birth_date) && (
+                      <p className="mt-1.5 text-xs text-amber-800 dark:text-amber-300">{t('h2.qs.week26Late', { name: selectedPet.name })}</p>
+                    )}
                   </div>
                 </div>
 

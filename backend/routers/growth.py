@@ -8,10 +8,10 @@ nunca rebaixa tier pago ativo: para assinante ativo, apenas estende a expiraçã
 Perfil público: tutor ativa e ganha /p/<slug> — página bonita e segura (só nome,
 espécie, raça, idade, foto, bio e stats agregadas; nunca dados do tutor).
 """
+import unicodedata
 import re
 import secrets
 import string
-import unicodedata
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -206,13 +206,21 @@ async def public_pet_profile(slug: str, db: AsyncSession = Depends(get_db)):
     vac_total_q = await db.execute(
         select(func.count(Vaccine.id)).where(Vaccine.pet_id == pet.id)
     )
-    vac_overdue_q = await db.execute(
-        select(func.count(Vaccine.id)).where(
-            Vaccine.pet_id == pet.id, Vaccine.next_due.isnot(None), Vaccine.next_due < now
-        )
+    # Só a dose mais recente de cada vacina conta: uma dose antiga com "próxima"
+    # vencida não é atraso se o reforço já foi registrado (mesma regra das telas).
+    doses_q = await db.execute(
+        select(Vaccine.name, Vaccine.date_given, Vaccine.next_due).where(Vaccine.pet_id == pet.id)
     )
+    latest: dict = {}
+    for name, given, nxt in doses_q.all():
+        key = " ".join(
+            unicodedata.normalize("NFD", name or "").encode("ascii", "ignore").decode().lower().split()
+        )
+        cur = latest.get(key)
+        if cur is None or (given or datetime.min) >= (cur[0] or datetime.min):
+            latest[key] = (given, nxt)
     vaccines_total = vac_total_q.scalar() or 0
-    vaccines_ok = (vac_overdue_q.scalar() or 0) == 0
+    vaccines_ok = not any(nxt is not None and nxt < now for _, nxt in latest.values())
 
     from database import get_settings
     photo = pet.photo

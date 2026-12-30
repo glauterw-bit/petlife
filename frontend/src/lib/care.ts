@@ -327,6 +327,12 @@ export interface ReconciledSuggestion {
   vaccineId?: number
 }
 
+/** Polivalente de cão ou gato (V8, V10, V3, V4, V5, DHPP, FVRCP...), pelo nome digitado. */
+export function isMultiVaccine(name: string): boolean {
+  const n = normalizeVaccineName(name)
+  return !!n && VACCINE_GROUPS.some(g => g.id === 'multi' && g.test(n))
+}
+
 /**
  * Casa uma sugestão da ficha ("Reforço anual antirrábica", "Vermífugo
  * trimestral"...) com o que o pet já tem registrado, para a ficha nunca
